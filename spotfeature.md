@@ -17,9 +17,22 @@ rules below are the concrete specs folded from that research into F1–F3.
 
 ---
 
+## Status
+
+- **F1–F3: ✅ Completed** — theme, app shell, and MUI card grids are
+  implemented, tested (59/59 passing), and live at
+  `riverneil.pages.dev` (deployed from `main`). The specs below remain as
+  the record of what shipped; the active build queue starts at **F4**.
+- Remaining features below are ordered by completion, each building on the
+  previous one.
+
+---
+
 ## F1 — MUI theme, tokens, and app-wide providers
 
 **Goal:** a Spotify-dark design system every later feature consumes.
+
+**Status: ✅ Completed** (`0607425` — `src/theme.ts`, `src/AppProviders.tsx`).
 
 ### Requirements
 
@@ -75,6 +88,9 @@ rules below are the concrete specs folded from that research into F1–F3.
 **Goal:** Spotify's three-zone app layout (left rail, main content, bottom
 player). Replaces the current top tab bar.
 
+**Status: ✅ Completed** (`a146ddf` — `Sidebar`, `TopBar`,
+`CreatePlaylistDialog`, router).
+
 ### Requirements
 
 - Left `Drawer` (permanent on `sm` and up, temporary on mobile with a
@@ -124,6 +140,9 @@ player). Replaces the current top tab bar.
 ## F3 — Card/result grids restyled to MUI with hover-play
 
 **Goal:** Spotify-style cards for search results, Discover, and Home rows.
+
+**Status: ✅ Completed** (`c6bf3b3` — `VideoCard`, `VideoGrid`,
+`ResultsGrid`, `DiscoverPanel`).
 
 ### Requirements
 
