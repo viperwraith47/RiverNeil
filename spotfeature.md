@@ -23,6 +23,13 @@ rules below are the concrete specs folded from that research into F1–F3.
   implemented, tested (59/59 passing), and live at
   `riverneil.pages.dev` (deployed from `main`). The specs below remain as
   the record of what shipped; the active build queue starts at **F4**.
+- **F4–F7: ✅ Completed** — MUI player bar (`NowPlayingBar`), full
+  now-playing dialog (`NowPlayingDialog`), queue drawer upgrade with
+  drag-to-reorder + context menu (`QueueDrawer`/`QueueList`), and keyboard
+  shortcuts + Media Session hooks (`useKeyboardShortcuts`,
+  `useMediaSession`) are implemented and tested (98/98 passing). Not yet
+  deployed; the specs below remain as the record of what shipped and the
+  active build queue starts at **F8**.
 - Remaining features below are ordered by completion, each building on the
   previous one.
 
