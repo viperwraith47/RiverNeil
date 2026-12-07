@@ -430,6 +430,7 @@ export default function App() {
         configured={auth.configured}
         requestOtp={auth.requestOtp}
         verifyOtp={auth.verifyOtp}
+        signInWithGoogle={auth.signInWithGoogle}
         signOut={auth.signOut}
       />
     </div>

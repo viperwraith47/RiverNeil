@@ -8,6 +8,7 @@ interface UseAuthResult {
   configured: boolean;
   requestOtp: (email: string) => Promise<void>;
   verifyOtp: (email: string, token: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -56,6 +57,17 @@ export function useAuth(): UseAuthResult {
     if (error) throw error;
   }, []);
 
+  const signInWithGoogle = useCallback(async () => {
+    if (!supabase) throw new Error("Supabase is not configured");
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: window.location.origin,
+      },
+    });
+    if (error) throw error;
+  }, []);
+
   const signOut = useCallback(async () => {
     if (!supabase) return;
     await supabase.auth.signOut();
@@ -67,6 +79,7 @@ export function useAuth(): UseAuthResult {
     configured: isSupabaseConfigured,
     requestOtp,
     verifyOtp,
+    signInWithGoogle,
     signOut,
   };
 }

@@ -964,6 +964,33 @@ img {
   margin-top: 4px;
 }
 
+.auth-modal__google {
+  width: 100%;
+  border-color: var(--border-strong);
+}
+
+.auth-modal__google-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.auth-modal__divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-faint);
+  font-size: 12.5px;
+}
+
+.auth-modal__divider::before,
+.auth-modal__divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
 .auth-modal__note {
   font-size: 0.9rem;
   color: var(--text-dim);
