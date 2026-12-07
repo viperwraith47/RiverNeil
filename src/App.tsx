@@ -2,16 +2,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Database,
   ListMusic,
+  LogIn,
   Music2,
   Search as SearchIcon,
 } from "lucide-react";
 import { isDemoMode, searchVideos } from "./api/youtube";
+import { AuthModal } from "./components/AuthModal";
 import { NowPlayingBar } from "./components/NowPlayingBar";
 import { PlaylistsPanel } from "./components/PlaylistsPanel";
 import { QueueDrawer } from "./components/QueueDrawer";
 import { ResultsGrid, type SearchState } from "./components/ResultsGrid";
 import { SaveToPlaylistDialog } from "./components/SaveToPlaylistDialog";
 import { SearchBar } from "./components/SearchBar";
+import { useAuth } from "./hooks/useAuth";
+import { useCloudPlaylists } from "./hooks/useCloudPlaylists";
 import { useLocalStorage } from "./hooks/useLocalStorage";
 import { useYoutubePlayer } from "./hooks/useYoutubePlayer";
 import {
@@ -26,6 +30,7 @@ import {
   removeAt,
   shuffleQueue,
 } from "./lib/queue";
+import { mergeLocalIntoCloud } from "./lib/sync";
 import type { PlayerSettings, Playlist, QueueState, Video } from "./lib/types";
 
 type View = "search" | "playlists";
@@ -50,15 +55,74 @@ export default function App() {
     shuffle: false,
     repeat: "off",
   });
-  const [playlists, setPlaylists] = useLocalStorage<Playlist[]>(
+  const [localPlaylists, setLocalPlaylists] = useLocalStorage<Playlist[]>(
     "playlists",
     [],
   );
   const [view, setView] = useState<View>("search");
   const [queueOpen, setQueueOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
   const [saveTarget, setSaveTarget] = useState<Video | null>(null);
   const [search, setSearch] = useState<SearchState>(EMPTY_SEARCH);
   const restoredRef = useRef(false);
+  const syncedRef = useRef(false);
+  const prevUserIdRef = useRef<string | null>(null);
+
+  const auth = useAuth();
+  const cloud = useCloudPlaylists(auth.user);
+  const { uploadPlaylist, refresh: refreshCloud } = cloud;
+
+  const cloudActive =
+    auth.configured && !!auth.user && cloud.loaded && !cloud.error;
+  const playlists = cloudActive ? cloud.playlists : localPlaylists;
+
+  const cloudPlaylistsRef = useRef<Playlist[]>([]);
+  useEffect(() => {
+    cloudPlaylistsRef.current = cloud.playlists;
+  }, [cloud.playlists]);
+
+  // On sign-out, backfill the local cache with the last cloud state.
+  useEffect(() => {
+    const previous = prevUserIdRef.current;
+    prevUserIdRef.current = auth.user?.id ?? null;
+    if (previous && !auth.user) {
+      setLocalPlaylists(cloudPlaylistsRef.current);
+    }
+  }, [auth.user, setLocalPlaylists]);
+
+  // One-time per login: upload anonymous local playlists into the cloud.
+  useEffect(() => {
+    if (!auth.configured || !auth.user) {
+      syncedRef.current = false;
+      return;
+    }
+    if (!cloud.loaded || cloud.loading) return;
+    if (syncedRef.current) return;
+    syncedRef.current = true;
+
+    const plan = mergeLocalIntoCloud(localPlaylists, cloud.playlists);
+    if (plan.toCreate.length === 0) return;
+
+    void (async () => {
+      try {
+        for (const playlist of plan.toCreate) {
+          await uploadPlaylist(playlist);
+        }
+        await refreshCloud();
+      } catch {
+        // Best effort — errors surface via cloud.error in the playlists panel.
+      }
+    })();
+  }, [
+    auth.configured,
+    auth.user,
+    cloud.loaded,
+    cloud.loading,
+    cloud.playlists,
+    localPlaylists,
+    refreshCloud,
+    uploadPlaylist,
+  ]);
 
   const {
     ready: playerReady,
@@ -178,32 +242,47 @@ export default function App() {
   );
 
   const handleCreatePlaylist = useCallback(
-    (name: string): string | null => {
+    async (name: string): Promise<string | null> => {
       const trimmed = name.trim();
       if (!trimmed) return null;
+
+      if (cloudActive) {
+        return cloud.createPlaylist(trimmed);
+      }
+
       const playlist: Playlist = {
         id: createPlaylistId(),
         name: trimmed,
         createdAt: Date.now(),
         items: [],
       };
-      setPlaylists([...playlists, playlist]);
+      setLocalPlaylists([...localPlaylists, playlist]);
       return playlist.id;
     },
-    [playlists, setPlaylists],
+    [cloudActive, cloud, localPlaylists, setLocalPlaylists],
   );
 
   const handleDeletePlaylist = useCallback(
-    (id: string) => {
-      setPlaylists(playlists.filter((playlist) => playlist.id !== id));
+    async (id: string) => {
+      if (cloudActive) {
+        await cloud.deletePlaylist(id);
+        return;
+      }
+      setLocalPlaylists(
+        localPlaylists.filter((playlist) => playlist.id !== id),
+      );
     },
-    [playlists, setPlaylists],
+    [cloudActive, cloud, localPlaylists, setLocalPlaylists],
   );
 
   const handleSaveToPlaylist = useCallback(
-    (playlistId: string, video: Video) => {
-      setPlaylists(
-        playlists.map((playlist) => {
+    async (playlistId: string, video: Video) => {
+      if (cloudActive) {
+        await cloud.saveToPlaylist(playlistId, video);
+        return;
+      }
+      setLocalPlaylists(
+        localPlaylists.map((playlist) => {
           if (playlist.id !== playlistId) return playlist;
           if (playlist.items.some((item) => item.id === video.id))
             return playlist;
@@ -211,7 +290,7 @@ export default function App() {
         }),
       );
     },
-    [playlists, setPlaylists],
+    [cloudActive, cloud, localPlaylists, setLocalPlaylists],
   );
 
   const handlePlayPlaylist = useCallback(
@@ -226,6 +305,7 @@ export default function App() {
   );
 
   const video = currentVideo(queue);
+  const userInitial = auth.user?.email?.charAt(0).toUpperCase() ?? "";
 
   return (
     <div className="app">
@@ -268,6 +348,22 @@ export default function App() {
           >
             <ListMusic size={16} /> Playlists
           </button>
+          <button
+            type="button"
+            className={`tab ${auth.user ? "tab--active" : ""}`}
+            onClick={() => setAuthOpen(true)}
+          >
+            {auth.user ? (
+              <span className="user-chip">
+                <span className="user-chip__dot">{userInitial}</span>
+                <span className="user-chip__email">{auth.user.email}</span>
+              </span>
+            ) : (
+              <>
+                <LogIn size={16} /> Log in
+              </>
+            )}
+          </button>
         </nav>
       </header>
 
@@ -285,6 +381,8 @@ export default function App() {
             onPlay={handlePlayPlaylist}
             onDelete={handleDeletePlaylist}
             onCreate={handleCreatePlaylist}
+            cloudSynced={cloudActive}
+            cloudError={cloudActive ? null : cloud.error}
           />
         )}
       </main>
@@ -323,6 +421,16 @@ export default function App() {
         onClose={() => setSaveTarget(null)}
         onCreatePlaylist={handleCreatePlaylist}
         onSaveToPlaylist={handleSaveToPlaylist}
+      />
+
+      <AuthModal
+        open={authOpen}
+        onClose={() => setAuthOpen(false)}
+        userEmail={auth.user?.email ?? null}
+        configured={auth.configured}
+        requestOtp={auth.requestOtp}
+        verifyOtp={auth.verifyOtp}
+        signOut={auth.signOut}
       />
     </div>
   );

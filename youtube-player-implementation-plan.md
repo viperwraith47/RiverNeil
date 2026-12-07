@@ -97,11 +97,12 @@
 
 **Goal:** log in; playlists sync across devices.
 
-- [ ] Supabase project + database schema (below).
-- [ ] Auth: email+OTP (or Google sign-in).
-- [ ] API: create/list/delete playlists via Supabase client.
-- [ ] Schema: users, playlists, playlist_items.
-- [ ] Allow anonymous browsing; login unlocks cloud sync (playlists merge with local ones).
+- [x] Supabase database schema (below) — apply via `supabase/migrations`.
+- [x] Auth: email+OTP (one-time code).
+- [x] API: create/list/delete playlists via Supabase client (RLS-enforced).
+- [x] Schema: users, playlists, playlist_items.
+- [x] Allow anonymous browsing; login unlocks cloud sync (local playlists
+      upload on first sign-in; cloud wins on name collisions).
 
 **Exit check:** add a playlist on your laptop, open phone, it's there after login.
 
@@ -110,10 +111,11 @@
 **Goal:** public, shareable, fast.
 
 - [ ] Deploy frontend to Cloudflare Pages (auto-deploy from GitHub).
-- [ ] Deploy Worker (wrangler deploy).
+      — ready: `npm run deploy:pages`, `_redirects` SPA fallback included.
+- [ ] Deploy Worker (wrangler deploy) — ready: `npm run deploy:worker`.
 - [ ] Custom domain: free default `ytm.pages.dev` or `music.yourname.com`.
-- [ ] Mobile-first responsive pass (this app will mostly be used on a phone).
-- [ ] PWA: installable app icon, offline access to saved playlists.
+- [x] Mobile-first responsive pass (this app will mostly be used on a phone).
+- [x] PWA: installable app icon, offline access to saved playlists.
 
 **Exit check:** open the public URL on your iPhone, log in, play a playlist.
 

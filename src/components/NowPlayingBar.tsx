@@ -1,8 +1,18 @@
-import { Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2 } from 'lucide-react';
-import type { CSSProperties } from 'react';
-import { formatDuration } from '../lib/format';
-import type { PlayerStatus } from '../hooks/useYoutubePlayer';
-import type { QueueMode, Video } from '../lib/types';
+import {
+  Pause,
+  Play,
+  Repeat,
+  Repeat1,
+  Shuffle,
+  SkipBack,
+  SkipForward,
+  Volume2,
+} from "lucide-react";
+import type { CSSProperties } from "react";
+import { formatDuration } from "../lib/format";
+import type { PlayerStatus } from "../hooks/useYoutubePlayer";
+import type { QueueMode, Video } from "../lib/types";
+import { PlayingIndicator } from "./PlayingIndicator";
 
 interface NowPlayingBarProps {
   video: Video | null;
@@ -41,7 +51,7 @@ export function NowPlayingBar({
   onVolume,
   onOpenQueue,
 }: NowPlayingBarProps) {
-  const isPlaying = status === 'playing';
+  const isPlaying = status === "playing";
   const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
 
   return (
@@ -51,14 +61,19 @@ export function NowPlayingBar({
           <>
             <img className="now-playing__thumb" src={video.thumbnail} alt="" />
             <div className="now-playing__meta">
-              <p className="now-playing__title" title={video.title}>
-                {video.title}
-              </p>
+              <div className="now-playing__title-row">
+                <p className="now-playing__title" title={video.title}>
+                  {video.title}
+                </p>
+                {isPlaying && <PlayingIndicator />}
+              </div>
               <p className="now-playing__channel">{video.channel}</p>
             </div>
           </>
         ) : (
-          <p className="now-playing__empty">Nothing playing — search and pick a track.</p>
+          <p className="now-playing__empty">
+            Nothing playing — search and pick a track.
+          </p>
         )}
       </div>
 
@@ -66,7 +81,7 @@ export function NowPlayingBar({
         <div className="now-playing__controls">
           <button
             type="button"
-            className={`icon-btn ${shuffle ? 'is-on' : ''}`}
+            className={`icon-btn ${shuffle ? "is-on" : ""}`}
             onClick={onToggleShuffle}
             disabled={!video}
             aria-label="Shuffle queue"
@@ -83,17 +98,21 @@ export function NowPlayingBar({
             aria-label="Previous track"
             title="Previous"
           >
-            <SkipBack size={20} fill="currentColor" />
+            <SkipBack size={18} fill="currentColor" />
           </button>
           <button
             type="button"
             className="btn btn-round"
             onClick={onTogglePlay}
             disabled={!video}
-            aria-label={isPlaying ? 'Pause' : 'Play'}
-            title={isPlaying ? 'Pause' : 'Play'}
+            aria-label={isPlaying ? "Pause" : "Play"}
+            title={isPlaying ? "Pause" : "Play"}
           >
-            {isPlaying ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}
+            {isPlaying ? (
+              <Pause size={20} fill="currentColor" />
+            ) : (
+              <Play size={20} fill="currentColor" />
+            )}
           </button>
           <button
             type="button"
@@ -103,22 +122,24 @@ export function NowPlayingBar({
             aria-label="Next track"
             title="Next"
           >
-            <SkipForward size={20} fill="currentColor" />
+            <SkipForward size={18} fill="currentColor" />
           </button>
           <button
             type="button"
-            className={`icon-btn ${repeat !== 'off' ? 'is-on' : ''}`}
+            className={`icon-btn ${repeat !== "off" ? "is-on" : ""}`}
             onClick={onCycleRepeat}
             disabled={!video}
             aria-label={`Repeat: ${repeat}`}
-            aria-pressed={repeat !== 'off'}
+            aria-pressed={repeat !== "off"}
             title={`Repeat: ${repeat}`}
           >
-            {repeat === 'one' ? <Repeat1 size={18} /> : <Repeat size={18} />}
+            {repeat === "one" ? <Repeat1 size={18} /> : <Repeat size={18} />}
           </button>
         </div>
         <div className="now-playing__progress">
-          <span className="now-playing__time">{formatDuration(currentTime)}</span>
+          <span className="now-playing__time">
+            {formatDuration(currentTime)}
+          </span>
           <input
             type="range"
             className="range"
@@ -129,14 +150,20 @@ export function NowPlayingBar({
             onChange={(event) => onSeek(Number(event.target.value))}
             disabled={!video}
             aria-label="Seek"
-            style={{ '--progress': `${progress}%` } as CSSProperties}
+            style={{ "--progress": `${progress}%` } as CSSProperties}
           />
-          <span className="now-playing__time">{formatDuration(duration || undefined)}</span>
+          <span className="now-playing__time">
+            {formatDuration(duration || undefined)}
+          </span>
         </div>
       </div>
 
       <div className="now-playing__right">
-        <Volume2 size={16} className="now-playing__volume-icon" aria-hidden="true" />
+        <Volume2
+          size={16}
+          className="now-playing__volume-icon"
+          aria-hidden="true"
+        />
         <input
           type="range"
           className="range range--volume"
@@ -147,7 +174,12 @@ export function NowPlayingBar({
           onChange={(event) => onVolume(Number(event.target.value))}
           aria-label="Volume"
         />
-        <button type="button" className="btn btn-ghost" onClick={onOpenQueue} aria-label="Open queue">
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={onOpenQueue}
+          aria-label="Open queue"
+        >
           Queue
         </button>
       </div>

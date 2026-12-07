@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { RefObject } from 'react';
-import { loadYouTubeIframeApi } from '../api/youtube';
-import type { Video } from '../lib/types';
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
+import { loadYouTubeIframeApi } from "../api/youtube";
+import type { Video } from "../lib/types";
 
-export type PlayerStatus = 'idle' | 'cued' | 'buffering' | 'playing' | 'paused' | 'ended';
+export type PlayerStatus =
+  "idle" | "cued" | "buffering" | "playing" | "paused" | "ended";
 
 interface UseYoutubePlayerArgs {
   containerRef: RefObject<HTMLDivElement | null>;
@@ -11,9 +12,14 @@ interface UseYoutubePlayerArgs {
   onError: () => void;
 }
 
-export function useYoutubePlayer({ containerRef, onEnded, onError }: UseYoutubePlayerArgs) {
+export function useYoutubePlayer({
+  containerRef,
+  onEnded,
+  onError,
+}: UseYoutubePlayerArgs) {
   const [apiReady, setApiReady] = useState(false);
-  const [status, setStatus] = useState<PlayerStatus>('idle');
+  const [playerReady, setPlayerReady] = useState(false);
+  const [status, setStatus] = useState<PlayerStatus>("idle");
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const playerRef = useRef<YTPlayer | null>(null);
@@ -41,18 +47,21 @@ export function useYoutubePlayer({ containerRef, onEnded, onError }: UseYoutubeP
         rel: 0,
       },
       events: {
+        onReady: () => {
+          setPlayerReady(true);
+        },
         onStateChange: (event) => {
           const state = event.data;
           if (state === window.YT!.PlayerState.PLAYING) {
-            setStatus('playing');
+            setStatus("playing");
           } else if (state === window.YT!.PlayerState.PAUSED) {
-            setStatus('paused');
+            setStatus("paused");
           } else if (state === window.YT!.PlayerState.BUFFERING) {
-            setStatus('buffering');
+            setStatus("buffering");
           } else if (state === window.YT!.PlayerState.CUED) {
-            setStatus('cued');
+            setStatus("cued");
           } else if (state === window.YT!.PlayerState.ENDED) {
-            setStatus('ended');
+            setStatus("ended");
             onEndedRef.current();
           }
         },
@@ -72,7 +81,7 @@ export function useYoutubePlayer({ containerRef, onEnded, onError }: UseYoutubeP
   }, []);
 
   useEffect(() => {
-    if (status !== 'playing') return;
+    if (status !== "playing") return;
     const interval = window.setInterval(() => {
       const player = playerRef.current;
       if (!player) return;
@@ -84,7 +93,7 @@ export function useYoutubePlayer({ containerRef, onEnded, onError }: UseYoutubeP
   }, [status]);
 
   const playVideo = useCallback((video: Video) => {
-    setStatus('buffering');
+    setStatus("buffering");
     playerRef.current?.loadVideoById(video.id);
   }, []);
 
@@ -111,7 +120,7 @@ export function useYoutubePlayer({ containerRef, onEnded, onError }: UseYoutubeP
   }, []);
 
   return {
-    ready: apiReady,
+    ready: apiReady && playerReady,
     status,
     currentTime,
     duration,

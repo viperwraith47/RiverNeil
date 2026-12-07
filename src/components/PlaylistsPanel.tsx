@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { ListMusic, Play, Plus, Trash2 } from "lucide-react";
+import { Cloud, ListMusic, Play, Plus, Trash2 } from "lucide-react";
 import type { Playlist, Video } from "../lib/types";
 
 interface PlaylistsPanelProps {
@@ -8,6 +8,8 @@ interface PlaylistsPanelProps {
   onPlay: (items: Video[], startIndex?: number) => void;
   onDelete: (id: string) => void;
   onCreate: (name: string) => void;
+  cloudSynced?: boolean;
+  cloudError?: string | null;
 }
 
 export function PlaylistsPanel({
@@ -15,21 +17,34 @@ export function PlaylistsPanel({
   onPlay,
   onDelete,
   onCreate,
+  cloudSynced = false,
+  cloudError = null,
 }: PlaylistsPanelProps) {
   const [name, setName] = useState("");
+  const [createPending, setCreatePending] = useState(false);
 
-  const handleCreate = (event: FormEvent<HTMLFormElement>) => {
+  const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
-    onCreate(trimmed);
-    setName("");
+    setCreatePending(true);
+    try {
+      await onCreate(trimmed);
+      setName("");
+    } finally {
+      setCreatePending(false);
+    }
   };
 
   return (
     <div className="playlists">
       <div className="playlists__header">
         <h2 className="playlists__heading">Playlists</h2>
+        {cloudSynced && (
+          <span className="playlists__synced" title="Backed up to your account">
+            <Cloud size={14} /> Synced
+          </span>
+        )}
         <form className="playlists__create" onSubmit={handleCreate}>
           <input
             className="input"
@@ -41,12 +56,18 @@ export function PlaylistsPanel({
           <button
             type="submit"
             className="btn btn-primary"
-            disabled={!name.trim()}
+            disabled={!name.trim() || createPending}
           >
             <Plus size={16} /> Create
           </button>
         </form>
       </div>
+
+      {cloudError && (
+        <p className="playlists__error" role="alert">
+          Cloud sync error: {cloudError} — showing local playlists.
+        </p>
+      )}
 
       {playlists.length === 0 ? (
         <div className="state">

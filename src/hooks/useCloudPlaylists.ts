@@ -1,0 +1,181 @@
+import { useCallback, useEffect, useState } from "react";
+import type { User } from "@supabase/supabase-js";
+import { isSupabaseConfigured, supabase } from "../api/supabase";
+import { mapRowsToPlaylists } from "../lib/sync";
+import type { Playlist, PlaylistRow, Video } from "../lib/types";
+
+interface UseCloudPlaylistsResult {
+  playlists: Playlist[];
+  loading: boolean;
+  loaded: boolean;
+  error: string | null;
+  createPlaylist: (name: string) => Promise<string | null>;
+  deletePlaylist: (id: string) => Promise<void>;
+  saveToPlaylist: (playlistId: string, video: Video) => Promise<void>;
+  uploadPlaylist: (playlist: Playlist) => Promise<void>;
+  refresh: () => Promise<void>;
+}
+
+export function useCloudPlaylists(user: User | null): UseCloudPlaylistsResult {
+  const [playlists, setPlaylists] = useState<Playlist[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchPlaylists = useCallback(async () => {
+    if (!supabase) return;
+    setLoading(true);
+    setError(null);
+    const { data, error: fetchError } = await supabase
+      .from("playlists")
+      .select(
+        "id, name, created_at, playlist_items(id, playlist_id, video_id, title, channel, thumbnail, duration, position, added_at)",
+      )
+      .order("created_at");
+    if (fetchError) {
+      setError(fetchError.message);
+      setLoading(false);
+      setLoaded(true);
+      return;
+    }
+    setPlaylists(mapRowsToPlaylists((data ?? []) as PlaylistRow[]));
+    setLoading(false);
+    setLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !user) {
+      setPlaylists([]);
+      setError(null);
+      setLoading(false);
+      setLoaded(true);
+      return;
+    }
+    setLoading(true);
+    setLoaded(false);
+    void fetchPlaylists();
+  }, [user, fetchPlaylists]);
+
+  const createPlaylist = useCallback(
+    async (name: string): Promise<string | null> => {
+      if (!supabase) throw new Error("Supabase is not configured");
+      const id = crypto.randomUUID();
+      const playlist: Playlist = {
+        id,
+        name,
+        createdAt: Date.now(),
+        items: [],
+      };
+      setPlaylists((current) => [...current, playlist]);
+      const { error: insertError } = await supabase
+        .from("playlists")
+        .insert({ id, name });
+      if (insertError) {
+        setPlaylists((current) => current.filter((item) => item.id !== id));
+        setError(insertError.message);
+        throw new Error(insertError.message);
+      }
+      return id;
+    },
+    [],
+  );
+
+  const deletePlaylist = useCallback(
+    async (id: string) => {
+      if (!supabase) throw new Error("Supabase is not configured");
+      const previous = playlists;
+      setPlaylists((current) =>
+        current.filter((playlist) => playlist.id !== id),
+      );
+      const { error: deleteError } = await supabase
+        .from("playlists")
+        .delete()
+        .eq("id", id);
+      if (deleteError) {
+        setPlaylists(previous);
+        setError(deleteError.message);
+        throw new Error(deleteError.message);
+      }
+    },
+    [playlists],
+  );
+
+  const saveToPlaylist = useCallback(
+    async (playlistId: string, video: Video) => {
+      if (!supabase) throw new Error("Supabase is not configured");
+      const target = playlists.find((playlist) => playlist.id === playlistId);
+      if (!target) return;
+      if (target.items.some((item) => item.id === video.id)) return;
+
+      const previous = playlists;
+      const next = playlists.map((playlist) =>
+        playlist.id === playlistId
+          ? { ...playlist, items: [...playlist.items, video] }
+          : playlist,
+      );
+      setPlaylists(next);
+
+      const { error: insertError } = await supabase
+        .from("playlist_items")
+        .insert({
+          playlist_id: playlistId,
+          video_id: video.id,
+          title: video.title,
+          channel: video.channel,
+          thumbnail: video.thumbnail,
+          duration: video.duration ?? null,
+          position: target.items.length,
+        });
+      if (insertError) {
+        setPlaylists(previous);
+        setError(insertError.message);
+        throw new Error(insertError.message);
+      }
+    },
+    [playlists],
+  );
+
+  const uploadPlaylist = useCallback(async (playlist: Playlist) => {
+    if (!supabase) throw new Error("Supabase is not configured");
+    const { error: playlistError } = await supabase
+      .from("playlists")
+      .upsert({ id: playlist.id, name: playlist.name });
+    if (playlistError) throw new Error(playlistError.message);
+
+    if (playlist.items.length > 0) {
+      const { error: itemsError } = await supabase
+        .from("playlist_items")
+        .upsert(
+          playlist.items.map((video, index) => ({
+            playlist_id: playlist.id,
+            video_id: video.id,
+            title: video.title,
+            channel: video.channel,
+            thumbnail: video.thumbnail,
+            duration: video.duration ?? null,
+            position: index,
+          })),
+          { onConflict: "playlist_id,video_id", ignoreDuplicates: true },
+        );
+      if (itemsError) throw new Error(itemsError.message);
+    }
+
+    setPlaylists((current) =>
+      current.some((item) => item.id === playlist.id)
+        ? current
+        : [...current, playlist],
+    );
+  }, []);
+
+  return {
+    playlists,
+    loading,
+    loaded,
+    error,
+    createPlaylist,
+    deletePlaylist,
+    saveToPlaylist,
+    uploadPlaylist,
+    refresh: fetchPlaylists,
+  };
+}

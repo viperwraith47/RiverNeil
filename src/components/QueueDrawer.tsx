@@ -1,5 +1,6 @@
-import { ListMusic, Trash2, X } from 'lucide-react';
-import type { QueueState } from '../lib/types';
+import { ListMusic, Trash2, X } from "lucide-react";
+import type { QueueState } from "../lib/types";
+import { PlayingIndicator } from "./PlayingIndicator";
 
 interface QueueDrawerProps {
   open: boolean;
@@ -10,7 +11,14 @@ interface QueueDrawerProps {
   onClear: () => void;
 }
 
-export function QueueDrawer({ open, queue, onClose, onJumpTo, onRemove, onClear }: QueueDrawerProps) {
+export function QueueDrawer({
+  open,
+  queue,
+  onClose,
+  onJumpTo,
+  onRemove,
+  onClear,
+}: QueueDrawerProps) {
   if (!open) return null;
 
   return (
@@ -31,7 +39,12 @@ export function QueueDrawer({ open, queue, onClose, onJumpTo, onRemove, onClear 
                 Clear
               </button>
             )}
-            <button type="button" className="icon-btn" onClick={onClose} aria-label="Close queue">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={onClose}
+              aria-label="Close queue"
+            >
               <X size={18} />
             </button>
           </div>
@@ -48,15 +61,24 @@ export function QueueDrawer({ open, queue, onClose, onJumpTo, onRemove, onClear 
               <li key={`${video.id}-${index}`} className="queue-item">
                 <button
                   type="button"
-                  className={`queue-item__main ${index === queue.currentIndex ? 'is-current' : ''}`}
+                  className={`queue-item__main ${index === queue.currentIndex ? "is-current" : ""}`}
                   onClick={() => onJumpTo(index)}
                 >
-                  <img src={video.thumbnail} alt="" className="queue-item__thumb" />
+                  <img
+                    src={video.thumbnail}
+                    alt=""
+                    className="queue-item__thumb"
+                  />
                   <span className="queue-item__text">
                     <span className="queue-item__title">{video.title}</span>
                     <span className="queue-item__channel">{video.channel}</span>
                   </span>
-                  {index === queue.currentIndex && <span className="queue-item__now">Now</span>}
+                  {index === queue.currentIndex && (
+                    <span className="queue-item__now">
+                      <PlayingIndicator />
+                      Now playing
+                    </span>
+                  )}
                 </button>
                 <button
                   type="button"
