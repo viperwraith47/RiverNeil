@@ -1,6 +1,9 @@
-import { Loader2, Sparkles } from "lucide-react";
+import AutoAwesomeRounded from "@mui/icons-material/AutoAwesomeRounded";
+import Box from "@mui/material/Box";
+import CircularProgress from "@mui/material/CircularProgress";
+import Typography from "@mui/material/Typography";
 import type { Video } from "../lib/types";
-import { VideoCard } from "./VideoCard";
+import { VideoGrid } from "./VideoGrid";
 
 export interface DiscoverState {
   results: Video[];
@@ -23,44 +26,47 @@ export function DiscoverPanel({
 }: DiscoverPanelProps) {
   if (discover.loading) {
     return (
-      <div className="state">
-        <Loader2 size={28} className="spin" />
-        <p>Loading trending music…</p>
-      </div>
+      <Box sx={{ textAlign: "center", py: 10 }}>
+        <CircularProgress size={32} />
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+          Loading trending music…
+        </Typography>
+      </Box>
     );
   }
 
   if (discover.error) {
     return (
-      <div className="state">
-        <p className="state__error">{discover.error}</p>
-      </div>
+      <Box sx={{ textAlign: "center", py: 10 }}>
+        <Typography variant="body2" color="error">
+          {discover.error}
+        </Typography>
+      </Box>
     );
   }
 
   if (discover.results.length === 0) {
     return (
-      <div className="state">
-        <Sparkles size={28} />
-        <p>Nothing to discover right now — check back soon.</p>
-      </div>
+      <Box sx={{ textAlign: "center", py: 10 }}>
+        <AutoAwesomeRounded sx={{ fontSize: 40, color: "text.disabled" }} />
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+          Nothing to discover right now — check back soon.
+        </Typography>
+      </Box>
     );
   }
 
   return (
-    <div className="results">
-      <h2 className="results__heading">Trending now</h2>
-      <div className="results__grid">
-        {discover.results.map((video) => (
-          <VideoCard
-            key={video.id}
-            video={video}
-            onPlay={onPlay}
-            onAddToQueue={onAddToQueue}
-            onSaveToPlaylist={onSaveToPlaylist}
-          />
-        ))}
-      </div>
-    </div>
+    <>
+      <Typography variant="h6" sx={{ mb: 2 }}>
+        Trending now
+      </Typography>
+      <VideoGrid
+        videos={discover.results}
+        onPlay={onPlay}
+        onAddToQueue={onAddToQueue}
+        onSaveToPlaylist={onSaveToPlaylist}
+      />
+    </>
   );
 }

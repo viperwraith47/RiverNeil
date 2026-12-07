@@ -1,6 +1,10 @@
-import { Loader2, Music2 } from 'lucide-react';
-import { VideoCard } from './VideoCard';
-import type { Video } from '../lib/types';
+import Box from "@mui/material/Box";
+import CircularProgress from "@mui/material/CircularProgress";
+import MusicOffRounded from "@mui/icons-material/MusicOffRounded";
+import SearchOffRounded from "@mui/icons-material/SearchOffRounded";
+import Typography from "@mui/material/Typography";
+import type { Video } from "../lib/types";
+import { VideoGrid } from "./VideoGrid";
 
 export interface SearchState {
   query: string;
@@ -16,55 +20,66 @@ interface ResultsGridProps {
   onSaveToPlaylist: (video: Video) => void;
 }
 
-export function ResultsGrid({ search, onPlay, onAddToQueue, onSaveToPlaylist }: ResultsGridProps) {
+export function ResultsGrid({
+  search,
+  onPlay,
+  onAddToQueue,
+  onSaveToPlaylist,
+}: ResultsGridProps) {
   if (search.loading) {
     return (
-      <div className="state">
-        <Loader2 size={28} className="spin" />
-        <p>Searching…</p>
-      </div>
+      <Box sx={{ textAlign: "center", py: 10 }}>
+        <CircularProgress size={32} />
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+          Searching…
+        </Typography>
+      </Box>
     );
   }
 
   if (search.error) {
     return (
-      <div className="state">
-        <p className="state__error">{search.error}</p>
-      </div>
+      <Box sx={{ textAlign: "center", py: 10 }}>
+        <Typography variant="body2" color="error">
+          {search.error}
+        </Typography>
+      </Box>
     );
   }
 
   if (!search.query) {
     return (
-      <div className="state">
-        <Music2 size={28} />
-        <p>Search for a song, artist, or mood to get started.</p>
-      </div>
+      <Box sx={{ textAlign: "center", py: 10 }}>
+        <SearchOffRounded sx={{ fontSize: 40, color: "text.disabled" }} />
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+          Search for a song, artist, or mood to get started.
+        </Typography>
+      </Box>
     );
   }
 
   if (search.results.length === 0) {
     return (
-      <div className="state">
-        <p>No results for “{search.query}”.</p>
-      </div>
+      <Box sx={{ textAlign: "center", py: 10 }}>
+        <MusicOffRounded sx={{ fontSize: 40, color: "text.disabled" }} />
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+          No results for “{search.query}”.
+        </Typography>
+      </Box>
     );
   }
 
   return (
-    <div className="results">
-      <h2 className="results__heading">Results for “{search.query}”</h2>
-      <div className="results__grid">
-        {search.results.map((video) => (
-          <VideoCard
-            key={video.id}
-            video={video}
-            onPlay={onPlay}
-            onAddToQueue={onAddToQueue}
-            onSaveToPlaylist={onSaveToPlaylist}
-          />
-        ))}
-      </div>
-    </div>
+    <>
+      <Typography variant="h6" sx={{ mb: 2 }}>
+        Results for “{search.query}”
+      </Typography>
+      <VideoGrid
+        videos={search.results}
+        onPlay={onPlay}
+        onAddToQueue={onAddToQueue}
+        onSaveToPlaylist={onSaveToPlaylist}
+      />
+    </>
   );
 }
