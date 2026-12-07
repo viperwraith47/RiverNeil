@@ -11,6 +11,7 @@ import {
 import { discoverVideos, searchVideos } from "./api/youtube";
 import { AuthModal } from "./components/AuthModal";
 import { DiscoverPanel, type DiscoverState } from "./components/DiscoverPanel";
+import { NowPlayingDialog } from "./components/NowPlayingDialog";
 import { NowPlayingBar } from "./components/NowPlayingBar";
 import { PlaylistsPanel } from "./components/PlaylistsPanel";
 import { QueueDrawer } from "./components/QueueDrawer";
@@ -20,7 +21,9 @@ import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
 import { useAuth } from "./hooks/useAuth";
 import { useCloudPlaylists } from "./hooks/useCloudPlaylists";
+import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useLocalStorage } from "./hooks/useLocalStorage";
+import { useMediaSession } from "./hooks/useMediaSession";
 import { useYoutubePlayer } from "./hooks/useYoutubePlayer";
 import {
   EMPTY_QUEUE,
@@ -30,7 +33,10 @@ import {
   hasPrevious,
   moveBack,
   moveForward,
+  moveToTop,
+  playNext as playNextInQueue,
   playVideo as playVideoInQueue,
+  reorder,
   removeAt,
   shuffleQueue,
 } from "./lib/queue";
@@ -80,10 +86,12 @@ export function AppRoutes() {
   );
   const [discover, setDiscover] = useState<DiscoverState>(EMPTY_DISCOVER);
   const [queueOpen, setQueueOpen] = useState(false);
+  const [nowPlayingOpen, setNowPlayingOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [saveTarget, setSaveTarget] = useState<Video | null>(null);
   const [search, setSearch] = useState<SearchState>(EMPTY_SEARCH);
+  const [volume, setVolumeState] = useState(80);
   const restoredRef = useRef(false);
   const discoverLoadedRef = useRef(false);
   const syncedRef = useRef(false);
@@ -155,12 +163,16 @@ export function AppRoutes() {
     cueVideo,
     togglePlay,
     seekTo,
-    setVolume,
+    setVolume: setPlayerVolume,
   } = useYoutubePlayer({
     containerRef: playerContainerRef,
     onEnded: handleEnded,
     onError: handlePlayerError,
   });
+
+  useEffect(() => {
+    if (playerReady) setPlayerVolume(volume);
+  }, [playerReady, setPlayerVolume, volume]);
 
   function handleEnded() {
     const next = moveForward(queue, settings.repeat);
@@ -281,6 +293,32 @@ export function AppRoutes() {
     [queue, setQueue],
   );
 
+  const handleReorder = useCallback(
+    (from: number, to: number) => {
+      setQueue((current) => reorder(current, from, to));
+    },
+    [setQueue],
+  );
+
+  const handlePlayNext = useCallback(
+    (index: number) => {
+      setQueue((current) => playNextInQueue(current, index));
+    },
+    [setQueue],
+  );
+
+  const handleMoveToTop = useCallback(
+    (index: number) => {
+      setQueue((current) => moveToTop(current, index));
+    },
+    [setQueue],
+  );
+
+  const handleVolumeChange = useCallback((next: number) => {
+    const clamped = Math.max(0, Math.min(100, next));
+    setVolumeState(clamped);
+  }, []);
+
   const handleCreatePlaylist = useCallback(
     async (name: string): Promise<string | null> => {
       const trimmed = name.trim();
@@ -346,6 +384,27 @@ export function AppRoutes() {
 
   const video = currentVideo(queue);
 
+  useKeyboardShortcuts({
+    onTogglePlay: togglePlay,
+    onPrevious: handlePrevious,
+    onNext: handleNext,
+    onSeek: seekTo,
+    onVolume: (delta) => handleVolumeChange(volume + delta),
+    onToggleShuffle: handleToggleShuffle,
+    onCycleRepeat: handleCycleRepeat,
+  });
+
+  useMediaSession({
+    video,
+    status,
+    handlers: {
+      onTogglePlay: togglePlay,
+      onPrevious: handlePrevious,
+      onNext: handleNext,
+      onSeek: seekTo,
+    },
+  });
+
   useEffect(() => {
     setMobileNavOpen(false);
   }, [location.pathname]);
@@ -379,7 +438,8 @@ export function AppRoutes() {
           <Box
             sx={{
               px: { xs: 2, sm: 3 },
-              py: { xs: 2, sm: 4 },
+              pt: { xs: 2, sm: 4 },
+              pb: "104px",
               maxWidth: 1240,
               mx: "auto",
             }}
@@ -460,6 +520,7 @@ export function AppRoutes() {
         status={status}
         currentTime={currentTime}
         duration={duration}
+        volume={volume}
         hasPrevious={hasPrevious(queue)}
         hasNext={hasNext(queue)}
         shuffle={settings.shuffle}
@@ -470,8 +531,9 @@ export function AppRoutes() {
         onToggleShuffle={handleToggleShuffle}
         onCycleRepeat={handleCycleRepeat}
         onSeek={seekTo}
-        onVolume={setVolume}
+        onVolume={handleVolumeChange}
         onOpenQueue={() => setQueueOpen(true)}
+        onOpenNowPlaying={() => setNowPlayingOpen(true)}
       />
 
       <QueueDrawer
@@ -481,6 +543,38 @@ export function AppRoutes() {
         onJumpTo={handleJumpTo}
         onRemove={handleRemoveAt}
         onClear={() => setQueue(EMPTY_QUEUE)}
+        onReorder={handleReorder}
+        onPlayNext={handlePlayNext}
+        onMoveToTop={handleMoveToTop}
+      />
+
+      <NowPlayingDialog
+        open={nowPlayingOpen}
+        onClose={() => setNowPlayingOpen(false)}
+        video={video}
+        status={status}
+        currentTime={currentTime}
+        duration={duration}
+        volume={volume}
+        shuffle={settings.shuffle}
+        repeat={settings.repeat}
+        queue={queue}
+        onTogglePlay={togglePlay}
+        onPrevious={handlePrevious}
+        onNext={handleNext}
+        onToggleShuffle={handleToggleShuffle}
+        onCycleRepeat={handleCycleRepeat}
+        onSeek={seekTo}
+        onVolume={handleVolumeChange}
+        onOpenQueue={() => {
+          setNowPlayingOpen(false);
+          setQueueOpen(true);
+        }}
+        onJumpTo={handleJumpTo}
+        onRemove={handleRemoveAt}
+        onReorder={handleReorder}
+        onPlayNext={handlePlayNext}
+        onMoveToTop={handleMoveToTop}
       />
 
       <SaveToPlaylistDialog
