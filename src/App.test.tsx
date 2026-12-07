@@ -1,0 +1,87 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import App from "./App";
+
+vi.mock("./api/youtube", () => ({
+  isDemoMode: false,
+  searchVideos: vi.fn(async () => []),
+  discoverVideos: vi.fn(async () => []),
+  loadYouTubeIframeApi: vi.fn(() => new Promise(() => {})),
+}));
+
+function matchMediaStub(query: string) {
+  return {
+    matches: true,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  };
+}
+
+beforeEach(() => {
+  window.history.replaceState({}, "", "/");
+  window.matchMedia = vi.fn().mockImplementation(matchMediaStub);
+});
+
+function renderApp() {
+  return render(<App />);
+}
+
+describe("App", () => {
+  it("renders the left rail with all primary nav items", () => {
+    renderApp();
+    const rail = screen.getByLabelText("Primary");
+    expect(
+      within(rail).getByRole("button", { name: "Home" }),
+    ).toBeInTheDocument();
+    expect(
+      within(rail).getByRole("button", { name: "Search" }),
+    ).toBeInTheDocument();
+    expect(
+      within(rail).getByRole("button", { name: "Discover" }),
+    ).toBeInTheDocument();
+    expect(
+      within(rail).getByRole("button", { name: "Your Library" }),
+    ).toBeInTheDocument();
+    expect(
+      within(rail).getByRole("button", { name: "Liked Songs" }),
+    ).toBeInTheDocument();
+  });
+
+  it("highlights the active view", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    const rail = screen.getByLabelText("Primary");
+    const searchItem = within(rail).getByRole("button", { name: "Search" });
+    await user.click(searchItem);
+    expect(searchItem).toHaveClass("Mui-selected");
+    expect(screen.getByText(/search for a song/i)).toBeInTheDocument();
+  });
+
+  it("navigates between views without a full reload", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    const rail = screen.getByLabelText("Primary");
+
+    await user.click(within(rail).getByRole("button", { name: "Discover" }));
+    expect(window.location.pathname).toBe("/discover");
+    expect(
+      await screen.findByText(/nothing to discover right now/i),
+    ).toBeInTheDocument();
+
+    await user.click(
+      within(screen.getByLabelText("Primary")).getByRole("button", {
+        name: "Your Library",
+      }),
+    );
+    expect(window.location.pathname).toBe("/playlists");
+    expect(
+      await screen.findByText(/save a track from search/i),
+    ).toBeInTheDocument();
+  });
+});

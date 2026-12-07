@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
 import {
-  Compass,
-  Database,
-  ListMusic,
-  LogIn,
-  Music2,
-  Search as SearchIcon,
-} from "lucide-react";
-import { discoverVideos, isDemoMode, searchVideos } from "./api/youtube";
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
+import { discoverVideos, searchVideos } from "./api/youtube";
 import { AuthModal } from "./components/AuthModal";
 import { DiscoverPanel, type DiscoverState } from "./components/DiscoverPanel";
 import { NowPlayingBar } from "./components/NowPlayingBar";
@@ -15,7 +16,8 @@ import { PlaylistsPanel } from "./components/PlaylistsPanel";
 import { QueueDrawer } from "./components/QueueDrawer";
 import { ResultsGrid, type SearchState } from "./components/ResultsGrid";
 import { SaveToPlaylistDialog } from "./components/SaveToPlaylistDialog";
-import { SearchBar } from "./components/SearchBar";
+import { Sidebar } from "./components/Sidebar";
+import { TopBar } from "./components/TopBar";
 import { useAuth } from "./hooks/useAuth";
 import { useCloudPlaylists } from "./hooks/useCloudPlaylists";
 import { useLocalStorage } from "./hooks/useLocalStorage";
@@ -34,8 +36,6 @@ import {
 } from "./lib/queue";
 import { mergeLocalIntoCloud } from "./lib/sync";
 import type { PlayerSettings, Playlist, QueueState, Video } from "./lib/types";
-
-type View = "search" | "discover" | "playlists";
 
 const EMPTY_SEARCH: SearchState = {
   query: "",
@@ -56,7 +56,18 @@ function createPlaylistId(): string {
     : `pl-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export default function App() {
+function FeatureStub({ title, note }: { title: string; note: string }) {
+  return (
+    <Box sx={{ textAlign: "center", py: 12 }}>
+      <Typography variant="h5">{title}</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+        {note}
+      </Typography>
+    </Box>
+  );
+}
+
+export function AppRoutes() {
   const playerContainerRef = useRef<HTMLDivElement | null>(null);
   const [queue, setQueue] = useLocalStorage<QueueState>("queue", EMPTY_QUEUE);
   const [settings, setSettings] = useLocalStorage<PlayerSettings>("settings", {
@@ -67,16 +78,17 @@ export default function App() {
     "playlists",
     [],
   );
-  const [view, setView] = useState<View>("search");
   const [discover, setDiscover] = useState<DiscoverState>(EMPTY_DISCOVER);
   const [queueOpen, setQueueOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [saveTarget, setSaveTarget] = useState<Video | null>(null);
   const [search, setSearch] = useState<SearchState>(EMPTY_SEARCH);
   const restoredRef = useRef(false);
   const discoverLoadedRef = useRef(false);
   const syncedRef = useRef(false);
   const prevUserIdRef = useRef<string | null>(null);
+  const location = useLocation();
 
   const auth = useAuth();
   const cloud = useCloudPlaylists(auth.user);
@@ -189,7 +201,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (view !== "discover" || discoverLoadedRef.current) return;
+    if (location.pathname !== "/discover" || discoverLoadedRef.current) return;
     discoverLoadedRef.current = true;
     setDiscover({ results: [], loading: true, error: null });
     void discoverVideos()
@@ -204,7 +216,7 @@ export default function App() {
               : "Discover failed. Try again.",
         }),
       );
-  }, [view]);
+  }, [location.pathname]);
 
   const handlePlayVideo = useCallback(
     (video: Video) => {
@@ -333,7 +345,10 @@ export default function App() {
   );
 
   const video = currentVideo(queue);
-  const userInitial = auth.user?.email?.charAt(0).toUpperCase() ?? "";
+
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [location.pathname]);
 
   return (
     <div className="app">
@@ -343,91 +358,102 @@ export default function App() {
         aria-hidden="true"
       />
 
-      <header className="app__header">
-        <div className="brand">
-          <span className="brand__mark">
-            <Music2 size={20} />
-          </span>
-          <span className="brand__name">RiverNeil</span>
-        </div>
-        <div className="app__search">
-          <SearchBar onSearch={handleSearch} initialQuery={search.query} />
-        </div>
-        {isDemoMode && (
-          <span
-            className="demo-badge"
-            title="No API key configured — searching the built-in demo catalog"
-          >
-            <Database size={12} /> demo mode
-          </span>
-        )}
-        <nav className="tabs" aria-label="Primary">
-          <button
-            type="button"
-            className={`tab ${view === "search" ? "tab--active" : ""}`}
-            onClick={() => setView("search")}
-          >
-            <SearchIcon size={16} /> Search
-          </button>
-          <button
-            type="button"
-            className={`tab ${view === "discover" ? "tab--active" : ""}`}
-            onClick={() => setView("discover")}
-          >
-            <Compass size={16} /> Discover
-          </button>
-          <button
-            type="button"
-            className={`tab ${view === "playlists" ? "tab--active" : ""}`}
-            onClick={() => setView("playlists")}
-          >
-            <ListMusic size={16} /> Playlists
-          </button>
-          <button
-            type="button"
-            className={`tab ${auth.user ? "tab--active" : ""}`}
-            onClick={() => setAuthOpen(true)}
-          >
-            {auth.user ? (
-              <span className="user-chip">
-                <span className="user-chip__dot">{userInitial}</span>
-                <span className="user-chip__email">{auth.user.email}</span>
-              </span>
-            ) : (
-              <>
-                <LogIn size={16} /> Log in
-              </>
-            )}
-          </button>
-        </nav>
-      </header>
+      <Box sx={{ display: "flex", minHeight: "100vh" }}>
+        <Sidebar
+          playlists={playlists}
+          onCreatePlaylist={handleCreatePlaylist}
+          open={mobileNavOpen}
+          onClose={() => setMobileNavOpen(false)}
+        />
 
-      <main className="app__main">
-        {view === "search" ? (
-          <ResultsGrid
-            search={search}
-            onPlay={handlePlayVideo}
-            onAddToQueue={handleAddToQueue}
-            onSaveToPlaylist={setSaveTarget}
+        <Box component="main" sx={{ flexGrow: 1, minWidth: 0 }}>
+          <TopBar
+            userEmail={auth.user?.email ?? null}
+            onSignOut={() => void auth.signOut()}
+            onOpenAuth={() => setAuthOpen(true)}
+            onSearch={handleSearch}
+            initialQuery={search.query}
+            onOpenNav={() => setMobileNavOpen(true)}
           />
-        ) : view === "discover" ? (
-          <DiscoverPanel
-            discover={discover}
-            onPlay={handlePlayVideo}
-            onAddToQueue={handleAddToQueue}
-            onSaveToPlaylist={setSaveTarget}
-          />
-        ) : (
-          <PlaylistsPanel
-            playlists={playlists}
-            onPlay={handlePlayPlaylist}
-            onDelete={handleDeletePlaylist}
-            onCreate={handleCreatePlaylist}
-            cloudSynced={cloudActive}
-            cloudError={cloudActive ? null : cloud.error}
-          />
-        )}
-      </main>
+
+          <Box
+            sx={{
+              px: { xs: 2, sm: 3 },
+              py: { xs: 2, sm: 4 },
+              maxWidth: 1240,
+              mx: "auto",
+            }}
+          >
+            <Routes>
+              <Route
+                path="/"
+                element={
+                  <ResultsGrid
+                    search={search}
+                    onPlay={handlePlayVideo}
+                    onAddToQueue={handleAddToQueue}
+                    onSaveToPlaylist={setSaveTarget}
+                  />
+                }
+              />
+              <Route
+                path="/search"
+                element={
+                  <ResultsGrid
+                    search={search}
+                    onPlay={handlePlayVideo}
+                    onAddToQueue={handleAddToQueue}
+                    onSaveToPlaylist={setSaveTarget}
+                  />
+                }
+              />
+              <Route
+                path="/discover"
+                element={
+                  <DiscoverPanel
+                    discover={discover}
+                    onPlay={handlePlayVideo}
+                    onAddToQueue={handleAddToQueue}
+                    onSaveToPlaylist={setSaveTarget}
+                  />
+                }
+              />
+              <Route
+                path="/playlists"
+                element={
+                  <PlaylistsPanel
+                    playlists={playlists}
+                    onPlay={handlePlayPlaylist}
+                    onDelete={handleDeletePlaylist}
+                    onCreate={handleCreatePlaylist}
+                    cloudSynced={cloudActive}
+                    cloudError={cloudActive ? null : cloud.error}
+                  />
+                }
+              />
+              <Route
+                path="/liked"
+                element={
+                  <FeatureStub
+                    title="Liked Songs"
+                    note="Coming with F12 — heart any track to build your library."
+                  />
+                }
+              />
+              <Route
+                path="/playlist/:id"
+                element={
+                  <FeatureStub
+                    title="Playlist"
+                    note="Playlist pages arrive with F14."
+                  />
+                }
+              />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Box>
+        </Box>
+      </Box>
 
       <NowPlayingBar
         video={video}
@@ -476,5 +502,13 @@ export default function App() {
         signOut={auth.signOut}
       />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
   );
 }
