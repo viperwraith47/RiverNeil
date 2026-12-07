@@ -1,0 +1,8 @@
+name = "riverneil-api"
+main = "src/index.ts"
+compatibility_date = "2025-06-01"
+
+# Non-secret defaults (override with `wrangler secret put` or .dev.vars).
+[vars]
+YOUTUBE_CACHE_TTL_SECONDS = 300
+SEARCH_MAX_RESULTS = 24

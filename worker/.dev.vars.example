@@ -1,0 +1,5 @@
+# Copy this file to `worker/.dev.vars` and fill in your key for local
+# development. Never commit `.dev.vars` — it is gitignored.
+# Create the key in Google Cloud Console (YouTube Data API v3), then:
+#   cp worker/.dev.vars.example worker/.dev.vars
+YOUTUBE_API_KEY=your_youtube_data_api_key_here
