@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Compass,
   Database,
   ListMusic,
   LogIn,
   Music2,
   Search as SearchIcon,
 } from "lucide-react";
-import { isDemoMode, searchVideos } from "./api/youtube";
+import { discoverVideos, isDemoMode, searchVideos } from "./api/youtube";
 import { AuthModal } from "./components/AuthModal";
+import { DiscoverPanel, type DiscoverState } from "./components/DiscoverPanel";
 import { NowPlayingBar } from "./components/NowPlayingBar";
 import { PlaylistsPanel } from "./components/PlaylistsPanel";
 import { QueueDrawer } from "./components/QueueDrawer";
@@ -33,10 +35,16 @@ import {
 import { mergeLocalIntoCloud } from "./lib/sync";
 import type { PlayerSettings, Playlist, QueueState, Video } from "./lib/types";
 
-type View = "search" | "playlists";
+type View = "search" | "discover" | "playlists";
 
 const EMPTY_SEARCH: SearchState = {
   query: "",
+  results: [],
+  loading: false,
+  error: null,
+};
+
+const EMPTY_DISCOVER: DiscoverState = {
   results: [],
   loading: false,
   error: null,
@@ -60,11 +68,13 @@ export default function App() {
     [],
   );
   const [view, setView] = useState<View>("search");
+  const [discover, setDiscover] = useState<DiscoverState>(EMPTY_DISCOVER);
   const [queueOpen, setQueueOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [saveTarget, setSaveTarget] = useState<Video | null>(null);
   const [search, setSearch] = useState<SearchState>(EMPTY_SEARCH);
   const restoredRef = useRef(false);
+  const discoverLoadedRef = useRef(false);
   const syncedRef = useRef(false);
   const prevUserIdRef = useRef<string | null>(null);
 
@@ -177,6 +187,24 @@ export default function App() {
       });
     }
   }, []);
+
+  useEffect(() => {
+    if (view !== "discover" || discoverLoadedRef.current) return;
+    discoverLoadedRef.current = true;
+    setDiscover({ results: [], loading: true, error: null });
+    void discoverVideos()
+      .then((results) => setDiscover({ results, loading: false, error: null }))
+      .catch((error) =>
+        setDiscover({
+          results: [],
+          loading: false,
+          error:
+            error instanceof Error
+              ? error.message
+              : "Discover failed. Try again.",
+        }),
+      );
+  }, [view]);
 
   const handlePlayVideo = useCallback(
     (video: Video) => {
@@ -343,6 +371,13 @@ export default function App() {
           </button>
           <button
             type="button"
+            className={`tab ${view === "discover" ? "tab--active" : ""}`}
+            onClick={() => setView("discover")}
+          >
+            <Compass size={16} /> Discover
+          </button>
+          <button
+            type="button"
             className={`tab ${view === "playlists" ? "tab--active" : ""}`}
             onClick={() => setView("playlists")}
           >
@@ -371,6 +406,13 @@ export default function App() {
         {view === "search" ? (
           <ResultsGrid
             search={search}
+            onPlay={handlePlayVideo}
+            onAddToQueue={handleAddToQueue}
+            onSaveToPlaylist={setSaveTarget}
+          />
+        ) : view === "discover" ? (
+          <DiscoverPanel
+            discover={discover}
             onPlay={handlePlayVideo}
             onAddToQueue={handleAddToQueue}
             onSaveToPlaylist={setSaveTarget}

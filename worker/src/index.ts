@@ -1,7 +1,9 @@
 import { createCache, type CacheLike } from "./cache";
 import {
+  buildPopularUrl,
   buildUpstreamUrl,
   extractUpstreamError,
+  mapPopularItems,
   mapSearchItems,
 } from "./youtube";
 
@@ -94,6 +96,14 @@ export async function handleRequest(
     return handleSearch(query, maxResults, env, fetchImpl, cache);
   }
 
+  if (url.pathname === "/api/discover") {
+    const maxResults = clampMaxResults(
+      url.searchParams.get("maxResults"),
+      env.SEARCH_MAX_RESULTS,
+    );
+    return handleDiscover(maxResults, env, fetchImpl, cache);
+  }
+
   return json(
     { error: { code: "NOT_FOUND", message: "Route not found." } },
     404,
@@ -153,6 +163,62 @@ async function handleSearch(
   }
 
   const items = mapSearchItems(await upstream.json());
+  await cache.set(cacheKey, { items }, ttlSeconds);
+  return json({ items });
+}
+
+async function handleDiscover(
+  maxResults: number,
+  env: Env,
+  fetchImpl: typeof fetch,
+  cache: CacheLike,
+): Promise<Response> {
+  const apiKey = env.YOUTUBE_API_KEY;
+  if (!apiKey) {
+    return json(
+      {
+        error: {
+          code: "CONFIG",
+          message: "Server is missing YOUTUBE_API_KEY.",
+        },
+      },
+      500,
+    );
+  }
+
+  const ttlSeconds = env.YOUTUBE_CACHE_TTL_SECONDS ?? DEFAULT_TTL_SECONDS;
+  const upstreamUrl = buildPopularUrl(maxResults, apiKey);
+  const cacheKey = upstreamUrl.toString();
+
+  const cached = await cache.get(cacheKey);
+  if (cached !== null) {
+    return json(cached, 200, { "cf-cache-status": "HIT" });
+  }
+
+  const upstream = await fetchImpl(upstreamUrl);
+  if (!upstream.ok) {
+    let errorMessage = `YouTube API error (${upstream.status})`;
+    try {
+      errorMessage = extractUpstreamError(
+        await upstream.json(),
+        upstream.status,
+      );
+    } catch {
+      // Non-JSON upstream error; keep the generic message.
+    }
+    return json(
+      {
+        error: {
+          code: "UPSTREAM_ERROR",
+          status: upstream.status,
+          message: errorMessage,
+        },
+      },
+      502,
+    );
+  }
+
+  const items = mapPopularItems(await upstream.json());
   await cache.set(cacheKey, { items }, ttlSeconds);
   return json({ items });
 }

@@ -8,6 +8,8 @@ the full roadmap.
 ## Status: Phase 4 (polish + deployment-ready)
 
 - Search + results grid, now-playing bar, queue drawer, local playlists.
+- Discover tab with trending music (YouTube's most-popular chart for the
+  music category), cached and served through the Worker like search.
 - Playback via the official YouTube IFrame Player API.
 - Queue persists to `localStorage`; playlists work anonymously and sync to
   your account when signed in (email + one-time code, no password).
@@ -15,8 +17,9 @@ the full roadmap.
   sees their own. Anonymous local playlists are uploaded on first sign-in
   (cloud wins if names collide).
 - Dark glass UI.
-- All YouTube API calls go through the Worker (`/api/search`); the API key
-  lives only in Worker secrets, never in the frontend.
+- All YouTube API calls go through the Worker (`/api/search`,
+  `/api/discover`); the API key lives only in Worker secrets, never in the
+  frontend.
 - Results are cached in the Worker for 5 minutes to protect the daily quota.
 - **PWA**: installable (manifest + icons + service worker), works offline for
   the app shell and locally saved playlists once visited.

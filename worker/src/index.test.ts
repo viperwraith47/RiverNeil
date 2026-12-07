@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { MemoryCache } from "./cache";
 import { handleRequest } from "./index";
+import { parseIsoDuration } from "./youtube";
 
 const ENV = {
   YOUTUBE_API_KEY: "test-key",
@@ -20,12 +21,31 @@ const UPSTREAM_ITEM = {
   },
 };
 
+const UPSTREAM_POPULAR_ITEM = {
+  id: "trend1",
+  snippet: {
+    title: "Trending Track",
+    channelTitle: "Trending Artist",
+    thumbnails: {
+      medium: { url: "https://i.ytimg.com/vi/trend1/mqdefault.jpg" },
+    },
+  },
+  contentDetails: { duration: "PT3M45S" },
+};
+
 function upstreamResponse(
   items: unknown[] = [UPSTREAM_ITEM],
   status = 200,
 ): Response {
   return new Response(JSON.stringify({ items }), {
     status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function popularResponse(items: unknown[] = [UPSTREAM_POPULAR_ITEM]): Response {
+  return new Response(JSON.stringify({ items }), {
+    status: 200,
     headers: { "Content-Type": "application/json" },
   });
 }
@@ -42,6 +62,106 @@ async function searchRequest(query = "lofi", extra = "") {
     `https://riverneil.pages.dev/api/search?q=${query}${extra}`,
   );
 }
+
+async function discoverRequest(extra = "") {
+  return new Request(`https://riverneil.pages.dev/api/discover${extra}`);
+}
+
+describe("worker /api/discover", () => {
+  it("maps popular items to the frontend Video shape with durations", async () => {
+    const fetchImpl = makeFetchMock(popularResponse());
+    const response = await handleRequest(await discoverRequest(), ENV, {
+      fetchImpl,
+      cache: new MemoryCache(),
+    });
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      items: [
+        {
+          id: "trend1",
+          title: "Trending Track",
+          channel: "Trending Artist",
+          thumbnail: "https://i.ytimg.com/vi/trend1/mqdefault.jpg",
+          duration: 225,
+        },
+      ],
+    });
+    expect(fetchImpl.mock.calls[0][0].toString()).toContain(
+      "youtube/v3/videos",
+    );
+    expect(fetchImpl.mock.calls[0][0].toString()).toContain(
+      "chart=mostPopular",
+    );
+  });
+
+  it("filters out items without a video id", async () => {
+    const fetchImpl = makeFetchMock(
+      popularResponse([
+        UPSTREAM_POPULAR_ITEM,
+        { id: "", snippet: { title: "No id" } },
+      ]),
+    );
+    const response = await handleRequest(await discoverRequest(), ENV, {
+      fetchImpl,
+      cache: new MemoryCache(),
+    });
+
+    const body = (await response.json()) as { items: unknown[] };
+    expect(body.items).toHaveLength(1);
+  });
+
+  it("clamps maxResults and serves repeated requests from cache", async () => {
+    const fetchImpl = makeFetchMock(popularResponse());
+    const cache = new MemoryCache();
+
+    const first = await handleRequest(
+      await discoverRequest("?maxResults=999"),
+      ENV,
+      { fetchImpl, cache },
+    );
+    expect(first.headers.get("cf-cache-status")).toBeNull();
+    const upstreamUrl = fetchImpl.mock.calls[0][0].toString();
+    expect(upstreamUrl).toContain("maxResults=50");
+
+    const second = await handleRequest(
+      await discoverRequest("?maxResults=999"),
+      ENV,
+      { fetchImpl, cache },
+    );
+    expect(second.headers.get("cf-cache-status")).toBe("HIT");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns a config error when the API key is missing", async () => {
+    const response = await handleRequest(
+      await discoverRequest(),
+      {},
+      {
+        fetchImpl: makeFetchMock(popularResponse()),
+        cache: new MemoryCache(),
+      },
+    );
+
+    expect(response.status).toBe(500);
+    const body = (await response.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("CONFIG");
+  });
+});
+
+describe("parseIsoDuration", () => {
+  it("parses hours, minutes, and seconds", () => {
+    expect(parseIsoDuration("PT1H2M3S")).toBe(3723);
+    expect(parseIsoDuration("PT3M45S")).toBe(225);
+    expect(parseIsoDuration("PT45S")).toBe(45);
+  });
+
+  it("returns undefined for missing or malformed durations", () => {
+    expect(parseIsoDuration()).toBeUndefined();
+    expect(parseIsoDuration("P1D")).toBeUndefined();
+    expect(parseIsoDuration("PT3M45")).toBeUndefined();
+  });
+});
 
 describe("worker /api/search", () => {
   it("maps upstream items to the frontend Video shape", async () => {
