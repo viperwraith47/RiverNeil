@@ -8,6 +8,7 @@ const baseProps = {
   onSignOut: vi.fn(),
   onOpenAuth: vi.fn(),
   onSearch: vi.fn(),
+  onSelectArtist: vi.fn(),
   initialQuery: "",
   onOpenNav: vi.fn(),
 };

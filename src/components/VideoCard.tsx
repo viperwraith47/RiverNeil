@@ -14,6 +14,7 @@ import {
 import BookmarkAddRounded from "@mui/icons-material/BookmarkAddRounded";
 import PlayArrowRounded from "@mui/icons-material/PlayArrowRounded";
 import QueueMusicRounded from "@mui/icons-material/QueueMusicRounded";
+import { useNavigate } from "react-router-dom";
 import { formatDuration } from "../lib/format";
 import type { Video } from "../lib/types";
 
@@ -37,6 +38,19 @@ export function VideoCard({
   const [hovered, setHovered] = useState(false);
   const isTouch = useMediaQuery("(hover: none)");
   const showPlayControl = isTouch || hovered;
+  const navigate = useNavigate();
+
+  const channelLabel = (
+    <Typography
+      variant="caption"
+      color="text.secondary"
+      title={video.channel}
+      noWrap
+      sx={{ display: "block", mt: 0.25 }}
+    >
+      {truncate(video.channel, 18)}
+    </Typography>
+  );
 
   return (
     <Card
@@ -133,15 +147,30 @@ export function VideoCard({
             {video.title}
           </Typography>
         </Tooltip>
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          title={video.channel}
-          noWrap
-          sx={{ display: "block", mt: 0.25 }}
-        >
-          {truncate(video.channel, 18)}
-        </Typography>
+        {video.channelId ? (
+          <Box
+            component="span"
+            role="link"
+            tabIndex={0}
+            aria-label={`Open ${video.channel} artist page`}
+            onClick={() => navigate(`/artist/${video.channelId}`)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                navigate(`/artist/${video.channelId}`);
+              }
+            }}
+            sx={{
+              display: "block",
+              cursor: "pointer",
+              "&:hover": { textDecoration: "underline" },
+            }}
+          >
+            {channelLabel}
+          </Box>
+        ) : (
+          channelLabel
+        )}
         <Stack direction="row" spacing={0.5} sx={{ mt: 0.5, ml: -0.5 }}>
           <Tooltip title="Add to queue">
             <IconButton

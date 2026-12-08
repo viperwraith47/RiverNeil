@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState } from "react";
 
-const PREFIX = 'riverneil:';
+const PREFIX = "riverneil:";
 
 export function useLocalStorage<T>(key: string, initialValue: T) {
   const storageKey = `${PREFIX}${key}`;

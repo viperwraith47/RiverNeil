@@ -94,7 +94,9 @@ export function AuthModal({
       await signInWithGoogle();
       // OAuth redirects away from the SPA; the modal closes on return via session.
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Google sign-in failed.");
+      setError(
+        caught instanceof Error ? caught.message : "Google sign-in failed.",
+      );
       setPending(false);
     }
   };
@@ -150,7 +152,11 @@ export function AuthModal({
               onClick={handleGoogleSignIn}
               disabled={pending}
             >
-              <svg className="auth-modal__google-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <svg
+                className="auth-modal__google-icon"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
                 <path
                   fill="#4285F4"
                   d="M23.52 12.27c0-.85-.08-1.66-.22-2.45H12v4.64h6.46a5.53 5.53 0 0 1-2.4 3.62v3.01h3.88c2.27-2.09 3.58-5.17 3.58-8.82z"

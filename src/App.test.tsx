@@ -7,6 +7,14 @@ vi.mock("./api/youtube", () => ({
   isDemoMode: false,
   searchVideos: vi.fn(async () => []),
   discoverVideos: vi.fn(async () => []),
+  fetchSuggestions: vi.fn(async () => ({ videos: [], channels: [] })),
+  fetchBrowse: vi.fn(async (category: string) => ({
+    category,
+    title: "Chill",
+    videos: [],
+  })),
+  fetchChannel: vi.fn(async () => ({ channel: null, items: [] })),
+  fetchRelated: vi.fn(async () => []),
   loadYouTubeIframeApi: vi.fn(() => new Promise(() => {})),
 }));
 

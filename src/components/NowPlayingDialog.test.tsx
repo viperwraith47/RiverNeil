@@ -54,6 +54,12 @@ function renderDialog(overrides: Record<string, unknown> = {}) {
     onReorder: vi.fn(),
     onPlayNext: vi.fn(),
     onMoveToTop: vi.fn(),
+    relatedVideos: [],
+    relatedLoading: false,
+    autoplay: true,
+    onToggleAutoplay: vi.fn(),
+    onPlayNextVideo: vi.fn(),
+    onAddToQueue: vi.fn(),
     ...overrides,
   };
   render(
@@ -131,12 +137,32 @@ describe("NowPlayingDialog", () => {
 
     await user.click(screen.getByRole("tab", { name: "Up next" }));
     expect(
-      screen.getByText(/up next suggestions arrive with f11/i),
+      screen.getByText(/no related videos right now/i),
     ).toBeInTheDocument();
     expect(screen.getAllByText("Some Track").length).toBe(1);
     expect(screen.queryByText("Other Track")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: "Queue" }));
     expect(screen.getByText("Other Track")).toBeInTheDocument();
+  });
+
+  it("up next tab renders related videos", async () => {
+    const user = userEvent.setup();
+    renderDialog({
+      relatedVideos: [
+        {
+          id: "r1",
+          title: "Related Track",
+          channel: "Related Artist",
+          thumbnail: "",
+        },
+      ],
+    });
+
+    await user.click(screen.getByRole("tab", { name: "Up next" }));
+    expect(screen.getByText("Related Track")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Play next Related Track/ }),
+    ).toBeInTheDocument();
   });
 });

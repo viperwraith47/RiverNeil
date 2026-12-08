@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { VideoCard } from "./VideoCard";
 import type { Video } from "../lib/types";
@@ -17,14 +18,21 @@ function renderCard() {
   const onAddToQueue = vi.fn();
   const onSaveToPlaylist = vi.fn();
   const { container } = render(
-    <VideoCard
-      video={video}
-      onPlay={onPlay}
-      onAddToQueue={onAddToQueue}
-      onSaveToPlaylist={onSaveToPlaylist}
-    />,
+    <MemoryRouter initialEntries={["/"]}>
+      <VideoCard
+        video={video}
+        onPlay={onPlay}
+        onAddToQueue={onAddToQueue}
+        onSaveToPlaylist={onSaveToPlaylist}
+      />
+    </MemoryRouter>,
   );
   return { container, onPlay, onAddToQueue, onSaveToPlaylist };
+}
+
+function LocationProbe() {
+  const location = useLocation();
+  return <div data-testid="location">{location.pathname}</div>;
 }
 
 afterEach(() => {
@@ -86,5 +94,36 @@ describe("VideoCard", () => {
     expect(screen.getByTestId("video-card-play-overlay")).toHaveStyle({
       opacity: 1,
     });
+  });
+
+  it("artist name navigates to the artist page", () => {
+    const artistVideo: Video = {
+      ...video,
+      channelId: "UCexample",
+    };
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <VideoCard
+          video={artistVideo}
+          onPlay={vi.fn()}
+          onAddToQueue={vi.fn()}
+          onSaveToPlaylist={vi.fn()}
+        />
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+    fireEvent.click(
+      screen.getByRole("link", { name: /open a very long channel name/i }),
+    );
+    expect(screen.getByTestId("location")).toHaveTextContent(
+      "/artist/UCexample",
+    );
+  });
+
+  it("does not render a link when the video lacks a channel id", () => {
+    renderCard();
+    expect(
+      screen.queryByRole("link", { name: /open a very long channel name/i }),
+    ).not.toBeInTheDocument();
   });
 });

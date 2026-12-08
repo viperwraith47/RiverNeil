@@ -4,8 +4,10 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogContent from "@mui/material/DialogContent";
+import FormControlLabel from "@mui/material/FormControlLabel";
 import IconButton from "@mui/material/IconButton";
 import Slider from "@mui/material/Slider";
+import Switch from "@mui/material/Switch";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import Typography from "@mui/material/Typography";
@@ -17,6 +19,7 @@ import { formatDuration } from "../lib/format";
 import type { QueueMode, QueueState, Video } from "../lib/types";
 import { QueueList } from "./QueueList";
 import { TransportControls } from "./TransportControls";
+import { UpNext } from "./UpNext";
 
 interface NowPlayingDialogProps {
   open: boolean;
@@ -42,6 +45,12 @@ interface NowPlayingDialogProps {
   onReorder: (from: number, to: number) => void;
   onPlayNext: (index: number) => void;
   onMoveToTop: (index: number) => void;
+  relatedVideos: Video[];
+  relatedLoading: boolean;
+  autoplay: boolean;
+  onToggleAutoplay: () => void;
+  onPlayNextVideo: (video: Video) => void;
+  onAddToQueue: (video: Video) => void;
 }
 
 export function NowPlayingDialog({
@@ -68,6 +77,12 @@ export function NowPlayingDialog({
   onReorder,
   onPlayNext,
   onMoveToTop,
+  relatedVideos,
+  relatedLoading,
+  autoplay,
+  onToggleAutoplay,
+  onPlayNextVideo,
+  onAddToQueue,
 }: NowPlayingDialogProps) {
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down("sm"));
@@ -232,6 +247,25 @@ export function NowPlayingDialog({
               <Tab label="Up next" />
             </Tabs>
 
+            <Box
+              sx={{
+                display: "flex",
+                justifyContent: "center",
+                mb: 1,
+              }}
+            >
+              <FormControlLabel
+                control={
+                  <Switch
+                    size="small"
+                    checked={autoplay}
+                    onChange={onToggleAutoplay}
+                  />
+                }
+                label="Autoplay similar songs"
+              />
+            </Box>
+
             {tab === 0 ? (
               <Box
                 sx={{
@@ -261,13 +295,21 @@ export function NowPlayingDialog({
                 )}
               </Box>
             ) : (
-              <Typography
-                variant="body2"
-                color="text.secondary"
-                sx={{ py: 3, textAlign: "center" }}
+              <Box
+                sx={{
+                  maxHeight: 240,
+                  overflowY: "auto",
+                  borderTop: 1,
+                  borderColor: "divider",
+                }}
               >
-                Up next suggestions arrive with F11.
-              </Typography>
+                <UpNext
+                  videos={relatedVideos}
+                  loading={relatedLoading}
+                  onPlayNext={onPlayNextVideo}
+                  onAddToQueue={onAddToQueue}
+                />
+              </Box>
             )}
           </Box>
         </Box>

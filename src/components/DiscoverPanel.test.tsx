@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { DiscoverPanel, type DiscoverState } from "./DiscoverPanel";
 import type { Video } from "../lib/types";
@@ -26,7 +27,11 @@ function renderPanel(discover: Partial<DiscoverState>) {
     error: null,
     ...discover,
   };
-  return render(<DiscoverPanel discover={full} {...baseProps} />);
+  return render(
+    <MemoryRouter>
+      <DiscoverPanel discover={full} {...baseProps} />
+    </MemoryRouter>,
+  );
 }
 
 describe("DiscoverPanel", () => {

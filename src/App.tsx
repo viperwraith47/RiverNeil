@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import {
@@ -7,10 +7,15 @@ import {
   Route,
   Routes,
   useLocation,
+  useNavigate,
+  useParams,
 } from "react-router-dom";
-import { discoverVideos, searchVideos } from "./api/youtube";
+import { discoverVideos, fetchRelated, searchVideos } from "./api/youtube";
 import { AuthModal } from "./components/AuthModal";
+import { ArtistPage } from "./components/ArtistPage";
+import { BrowseView } from "./components/BrowseView";
 import { DiscoverPanel, type DiscoverState } from "./components/DiscoverPanel";
+import { HomeView } from "./components/HomeView";
 import { NowPlayingDialog } from "./components/NowPlayingDialog";
 import { NowPlayingBar } from "./components/NowPlayingBar";
 import { PlaylistsPanel } from "./components/PlaylistsPanel";
@@ -19,18 +24,23 @@ import { ResultsGrid, type SearchState } from "./components/ResultsGrid";
 import { SaveToPlaylistDialog } from "./components/SaveToPlaylistDialog";
 import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
+import { UpNextStrip } from "./components/UpNextStrip";
 import { useAuth } from "./hooks/useAuth";
+import { useBrowse } from "./hooks/useBrowse";
 import { useCloudPlaylists } from "./hooks/useCloudPlaylists";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useLocalStorage } from "./hooks/useLocalStorage";
 import { useMediaSession } from "./hooks/useMediaSession";
+import { useRelatedVideos } from "./hooks/useRelatedVideos";
 import { useYoutubePlayer } from "./hooks/useYoutubePlayer";
 import {
   EMPTY_QUEUE,
+  autoplayQueue,
   currentVideo,
   enqueue,
   hasNext,
   hasPrevious,
+  insertNext,
   moveBack,
   moveForward,
   moveToTop,
@@ -41,7 +51,13 @@ import {
   shuffleQueue,
 } from "./lib/queue";
 import { mergeLocalIntoCloud } from "./lib/sync";
-import type { PlayerSettings, Playlist, QueueState, Video } from "./lib/types";
+import type {
+  Channel,
+  PlayerSettings,
+  Playlist,
+  QueueState,
+  Video,
+} from "./lib/types";
 
 const EMPTY_SEARCH: SearchState = {
   query: "",
@@ -54,6 +70,12 @@ const EMPTY_DISCOVER: DiscoverState = {
   results: [],
   loading: false,
   error: null,
+};
+
+const DEFAULT_SETTINGS: PlayerSettings = {
+  shuffle: false,
+  repeat: "off",
+  autoplay: true,
 };
 
 function createPlaylistId(): string {
@@ -73,13 +95,64 @@ function FeatureStub({ title, note }: { title: string; note: string }) {
   );
 }
 
+function BrowseRoute({
+  onPlay,
+  onAddToQueue,
+  onSaveToPlaylist,
+}: {
+  onPlay: (video: Video) => void;
+  onAddToQueue: (video: Video) => void;
+  onSaveToPlaylist: (video: Video) => void;
+}) {
+  const { category } = useParams();
+  return (
+    <BrowseView
+      category={category ?? ""}
+      onPlay={onPlay}
+      onAddToQueue={onAddToQueue}
+      onSaveToPlaylist={onSaveToPlaylist}
+    />
+  );
+}
+
+function ArtistRoute({
+  onPlay,
+  onPlayAll,
+  onAddToQueue,
+  onSaveToPlaylist,
+}: {
+  onPlay: (video: Video) => void;
+  onPlayAll: (videos: Video[]) => void;
+  onAddToQueue: (video: Video) => void;
+  onSaveToPlaylist: (video: Video) => void;
+}) {
+  const { channelId } = useParams();
+  return (
+    <ArtistPage
+      channelId={channelId ?? ""}
+      onPlay={onPlay}
+      onPlayAll={onPlayAll}
+      onAddToQueue={onAddToQueue}
+      onSaveToPlaylist={onSaveToPlaylist}
+    />
+  );
+}
+
 export function AppRoutes() {
   const playerContainerRef = useRef<HTMLDivElement | null>(null);
   const [queue, setQueue] = useLocalStorage<QueueState>("queue", EMPTY_QUEUE);
-  const [settings, setSettings] = useLocalStorage<PlayerSettings>("settings", {
-    shuffle: false,
-    repeat: "off",
-  });
+  const [settings, setSettings] = useLocalStorage<PlayerSettings>(
+    "settings",
+    DEFAULT_SETTINGS,
+  );
+  const safeSettings = useMemo(
+    () => ({ ...DEFAULT_SETTINGS, ...settings }),
+    [settings],
+  );
+  const queueRef = useRef(queue);
+  useEffect(() => {
+    queueRef.current = queue;
+  }, [queue]);
   const [localPlaylists, setLocalPlaylists] = useLocalStorage<Playlist[]>(
     "playlists",
     [],
@@ -91,12 +164,14 @@ export function AppRoutes() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [saveTarget, setSaveTarget] = useState<Video | null>(null);
   const [search, setSearch] = useState<SearchState>(EMPTY_SEARCH);
+  const browse = useBrowse();
   const [volume, setVolumeState] = useState(80);
   const restoredRef = useRef(false);
   const discoverLoadedRef = useRef(false);
   const syncedRef = useRef(false);
   const prevUserIdRef = useRef<string | null>(null);
   const location = useLocation();
+  const navigate = useNavigate();
 
   const auth = useAuth();
   const cloud = useCloudPlaylists(auth.user);
@@ -175,15 +250,33 @@ export function AppRoutes() {
   }, [playerReady, setPlayerVolume, volume]);
 
   function handleEnded() {
-    const next = moveForward(queue, settings.repeat);
+    const current = queueRef.current;
+    const lastVideo = currentVideo(current);
+    const next = moveForward(current, safeSettings.repeat);
     const video = currentVideo(next);
     setQueue(next);
-    if (video) playVideo(video);
+    if (video) {
+      playVideo(video);
+      return;
+    }
+    if (!safeSettings.autoplay || !lastVideo) return;
+    void (async () => {
+      try {
+        const relatedVideos = await fetchRelated(lastVideo.id);
+        const updated = autoplayQueue(queueRef.current, relatedVideos);
+        if (updated === queueRef.current) return;
+        setQueue(updated);
+        const first = currentVideo(updated);
+        if (first) playVideo(first);
+      } catch {
+        // Autoplay is best-effort — skip silently on failure.
+      }
+    })();
   }
 
   function handlePlayerError() {
     // Something went wrong with the current video — skip to the next one.
-    const next = moveForward(queue, settings.repeat);
+    const next = moveForward(queueRef.current, safeSettings.repeat);
     const video = currentVideo(next);
     setQueue(next);
     if (video) playVideo(video);
@@ -247,11 +340,11 @@ export function AppRoutes() {
   );
 
   const handleNext = useCallback(() => {
-    const next = moveForward(queue, settings.repeat);
+    const next = moveForward(queue, safeSettings.repeat);
     const video = currentVideo(next);
     setQueue(next);
     if (video) playVideo(video);
-  }, [playVideo, queue, setQueue, settings.repeat]);
+  }, [playVideo, queue, setQueue, safeSettings.repeat]);
 
   const handlePrevious = useCallback(() => {
     const next = moveBack(queue);
@@ -261,20 +354,31 @@ export function AppRoutes() {
   }, [playVideo, queue, setQueue]);
 
   const handleToggleShuffle = useCallback(() => {
-    const nextShuffle = !settings.shuffle;
-    setSettings({ ...settings, shuffle: nextShuffle });
+    const nextShuffle = !safeSettings.shuffle;
+    setSettings({ ...safeSettings, shuffle: nextShuffle });
     if (nextShuffle) setQueue(shuffleQueue(queue));
-  }, [queue, setQueue, setSettings, settings]);
+  }, [queue, setQueue, setSettings, safeSettings]);
 
   const handleCycleRepeat = useCallback(() => {
     const nextRepeat =
-      settings.repeat === "off"
+      safeSettings.repeat === "off"
         ? "all"
-        : settings.repeat === "all"
+        : safeSettings.repeat === "all"
           ? "one"
           : "off";
-    setSettings({ ...settings, repeat: nextRepeat });
-  }, [setSettings, settings]);
+    setSettings({ ...safeSettings, repeat: nextRepeat });
+  }, [safeSettings, setSettings]);
+
+  const handleToggleAutoplay = useCallback(() => {
+    setSettings({ ...safeSettings, autoplay: !safeSettings.autoplay });
+  }, [safeSettings, setSettings]);
+
+  const handlePlayNextVideo = useCallback(
+    (nextVideo: Video) => {
+      setQueue((current) => insertNext(current, nextVideo));
+    },
+    [setQueue],
+  );
 
   const handleJumpTo = useCallback(
     (index: number) => {
@@ -383,6 +487,7 @@ export function AppRoutes() {
   );
 
   const video = currentVideo(queue);
+  const related = useRelatedVideos(video);
 
   useKeyboardShortcuts({
     onTogglePlay: togglePlay,
@@ -404,6 +509,13 @@ export function AppRoutes() {
       onSeek: seekTo,
     },
   });
+
+  const handleOpenArtist = useCallback(
+    (channel: Channel) => {
+      navigate(`/artist/${channel.id}`);
+    },
+    [navigate],
+  );
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -431,6 +543,7 @@ export function AppRoutes() {
             onSignOut={() => void auth.signOut()}
             onOpenAuth={() => setAuthOpen(true)}
             onSearch={handleSearch}
+            onSelectArtist={handleOpenArtist}
             initialQuery={search.query}
             onOpenNav={() => setMobileNavOpen(true)}
           />
@@ -448,11 +561,15 @@ export function AppRoutes() {
               <Route
                 path="/"
                 element={
-                  <ResultsGrid
-                    search={search}
+                  <HomeView
+                    rows={browse.rows}
+                    loading={browse.loading}
+                    errors={browse.errors}
+                    onRetry={browse.retry}
                     onPlay={handlePlayVideo}
                     onAddToQueue={handleAddToQueue}
                     onSaveToPlaylist={setSaveTarget}
+                    onSeeAll={(category) => navigate(`/browse/${category}`)}
                   />
                 }
               />
@@ -473,6 +590,27 @@ export function AppRoutes() {
                   <DiscoverPanel
                     discover={discover}
                     onPlay={handlePlayVideo}
+                    onAddToQueue={handleAddToQueue}
+                    onSaveToPlaylist={setSaveTarget}
+                  />
+                }
+              />
+              <Route
+                path="/browse/:category"
+                element={
+                  <BrowseRoute
+                    onPlay={handlePlayVideo}
+                    onAddToQueue={handleAddToQueue}
+                    onSaveToPlaylist={setSaveTarget}
+                  />
+                }
+              />
+              <Route
+                path="/artist/:channelId"
+                element={
+                  <ArtistRoute
+                    onPlay={handlePlayVideo}
+                    onPlayAll={handlePlayPlaylist}
                     onAddToQueue={handleAddToQueue}
                     onSaveToPlaylist={setSaveTarget}
                   />
@@ -523,8 +661,8 @@ export function AppRoutes() {
         volume={volume}
         hasPrevious={hasPrevious(queue)}
         hasNext={hasNext(queue)}
-        shuffle={settings.shuffle}
-        repeat={settings.repeat}
+        shuffle={safeSettings.shuffle}
+        repeat={safeSettings.repeat}
         onTogglePlay={togglePlay}
         onPrevious={handlePrevious}
         onNext={handleNext}
@@ -534,6 +672,12 @@ export function AppRoutes() {
         onVolume={handleVolumeChange}
         onOpenQueue={() => setQueueOpen(true)}
         onOpenNowPlaying={() => setNowPlayingOpen(true)}
+      />
+
+      <UpNextStrip
+        videos={related.videos}
+        onPlayNext={handlePlayNextVideo}
+        onAddToQueue={handleAddToQueue}
       />
 
       <QueueDrawer
@@ -556,8 +700,8 @@ export function AppRoutes() {
         currentTime={currentTime}
         duration={duration}
         volume={volume}
-        shuffle={settings.shuffle}
-        repeat={settings.repeat}
+        shuffle={safeSettings.shuffle}
+        repeat={safeSettings.repeat}
         queue={queue}
         onTogglePlay={togglePlay}
         onPrevious={handlePrevious}
@@ -575,6 +719,12 @@ export function AppRoutes() {
         onReorder={handleReorder}
         onPlayNext={handlePlayNext}
         onMoveToTop={handleMoveToTop}
+        relatedVideos={related.videos}
+        relatedLoading={related.loading}
+        autoplay={safeSettings.autoplay}
+        onToggleAutoplay={handleToggleAutoplay}
+        onPlayNextVideo={handlePlayNextVideo}
+        onAddToQueue={handleAddToQueue}
       />
 
       <SaveToPlaylistDialog

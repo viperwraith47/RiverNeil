@@ -4,6 +4,25 @@ export interface Video {
   channel: string;
   thumbnail: string;
   duration?: number;
+  channelId?: string;
+}
+
+export interface Channel {
+  id: string;
+  title: string;
+  thumbnail: string;
+  description?: string;
+}
+
+export interface SearchSuggestion {
+  videos: Video[];
+  channels: Channel[];
+}
+
+export interface BrowseRow {
+  category: string;
+  title: string;
+  videos: Video[];
 }
 
 export type QueueMode = "off" | "all" | "one";
@@ -11,6 +30,7 @@ export type QueueMode = "off" | "all" | "one";
 export interface PlayerSettings {
   shuffle: boolean;
   repeat: QueueMode;
+  autoplay: boolean;
 }
 
 export interface Playlist {

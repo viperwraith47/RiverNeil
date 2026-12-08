@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef } from "react";
 
 export interface KeyboardShortcutHandlers {
   onTogglePlay: () => void;
@@ -10,13 +10,16 @@ export interface KeyboardShortcutHandlers {
   onCycleRepeat: () => void;
 }
 
-const EDITABLE_TAGS = new Set(['INPUT', 'TEXTAREA']);
+const EDITABLE_TAGS = new Set(["INPUT", "TEXTAREA"]);
 
 function isEditableTarget(target: Element | null): boolean {
   if (!target) {
     return false;
   }
-  return EDITABLE_TAGS.has(target.tagName) || (target as HTMLElement).isContentEditable;
+  return (
+    EDITABLE_TAGS.has(target.tagName) ||
+    (target as HTMLElement).isContentEditable
+  );
 }
 
 export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers): void {
@@ -34,44 +37,44 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers): void {
       }
 
       switch (code) {
-        case 'Space':
+        case "Space":
           event.preventDefault();
           handlersRef.current.onTogglePlay();
           break;
-        case 'ArrowRight':
+        case "ArrowRight":
           event.preventDefault();
           handlersRef.current.onSeek(10);
           break;
-        case 'ArrowLeft':
+        case "ArrowLeft":
           event.preventDefault();
           handlersRef.current.onSeek(-10);
           break;
-        case 'ArrowUp':
+        case "ArrowUp":
           event.preventDefault();
           handlersRef.current.onVolume(5);
           break;
-        case 'ArrowDown':
+        case "ArrowDown":
           event.preventDefault();
           handlersRef.current.onVolume(-5);
           break;
-        case 'KeyN':
+        case "KeyN":
           handlersRef.current.onNext();
           break;
-        case 'KeyP':
+        case "KeyP":
           handlersRef.current.onPrevious();
           break;
-        case 'KeyS':
+        case "KeyS":
           handlersRef.current.onToggleShuffle();
           break;
-        case 'KeyR':
+        case "KeyR":
           handlersRef.current.onCycleRepeat();
           break;
       }
     }
 
-    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
 }
