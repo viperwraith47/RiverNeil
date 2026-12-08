@@ -36,8 +36,15 @@ rules below are the concrete specs folded from that research into F1–F3.
   `UpNextStrip`) are implemented and tested (144/144 passing; build, lint,
   and Prettier clean). Not yet deployed; the specs below remain as the
   record of what shipped and the active build queue starts at **F12**.
-- Remaining features below are ordered by completion, each building on the
-  previous one.
+- **F12–F16: ✅ Completed** — liked songs (`useLikedSongs`/`HeartButton`/
+  `LikedSongsView`), recently played (`useRecentlyPlayed`/
+  `RecentlyPlayedRow`), playlist detail + management (`PlaylistDetail`/
+  `TrackList`), cover collage + share/deep links (`buildCollageUrl`/
+  `ShareButton`), and follow artists (`useFollowedChannels`/
+  `FollowButton`) are implemented and tested (205/205 passing; build, lint,
+  and Prettier clean). Not yet deployed; no features remain on the queue.
+- Remaining features below are the record of what shipped; all build steps
+  are complete.
 
 ---
 
