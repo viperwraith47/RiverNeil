@@ -27,17 +27,17 @@ apply to RiverNeil's Material UI build.
 
 ### Tokens pulled from the live web player DOM
 
-| Token | Measured value | Note |
-| --- | --- | --- |
-| App background | `#121212` (`rgb(18,18,18)`) | page root background |
-| Secondary text | `#B3B3B3` (`rgb(179,179,179)`) | body text everywhere |
-| Primary text | `#FFFFFF` | headings, links, active items |
-| Heading style | `SpotifyMixUITitle`, weight 700, ~20px for H2 | section shelves |
-| Body font | `SpotifyMixUI` (+ script fallbacks) | the new brand typeface |
-| Pill buttons | border-radius `9999px` | nav/search/action chips |
-| Round nav icons | border-radius `50%` | e.g. Home button circle |
-| Good-afternoon cards | colored gradient tiles, white text | personality on Home |
-| Now-playing bar | transparent over `#121212`, controls row centered | constant bottom bar |
+| Token                | Measured value                                    | Note                          |
+| -------------------- | ------------------------------------------------- | ----------------------------- |
+| App background       | `#121212` (`rgb(18,18,18)`)                       | page root background          |
+| Secondary text       | `#B3B3B3` (`rgb(179,179,179)`)                    | body text everywhere          |
+| Primary text         | `#FFFFFF`                                         | headings, links, active items |
+| Heading style        | `SpotifyMixUITitle`, weight 700, ~20px for H2     | section shelves               |
+| Body font            | `SpotifyMixUI` (+ script fallbacks)               | the new brand typeface        |
+| Pill buttons         | border-radius `9999px`                            | nav/search/action chips       |
+| Round nav icons      | border-radius `50%`                               | e.g. Home button circle       |
+| Good-afternoon cards | colored gradient tiles, white text                | personality on Home           |
+| Now-playing bar      | transparent over `#121212`, controls row centered | constant bottom bar           |
 
 Key observations from scanning the real app:
 
@@ -50,7 +50,7 @@ Key observations from scanning the real app:
   bar. Nothing else competes for space.
 - **Home is row after row of "shelves"** — each with a bold 20px title, a
   "Show all" link, and horizontally scrollable cards. Every row has a
-  *reason* (Recents, Recommended Stations, Made For You, your top mixes).
+  _reason_ (Recents, Recommended Stations, Made For You, your top mixes).
 - **Hover reveals actions.** Play buttons, heart/save, and "More" are
   `opacity: 0` until hover — the surface stays calm, actions appear on
   demand. (Touch devices get always-visible controls instead.)
@@ -158,7 +158,7 @@ Real tweets captured from `x.com/search?q=spotify ui design`:
   **leaner design**." — even fans want less, not more.
 - **@BT_Harman**: "Spotify wrapped is one of the best marketing campaigns
   of our lifetime… Triggers massive FOMO… Undefeated as a user retention
-  strategy." — the *presentation layer* is a retention feature.
+  strategy." — the _presentation layer_ is a retention feature.
 - **@_sanjeeevv_** (Sanjeev): "The UI/UX design of Spotify wrapped is so
   cool!! Having a lot of FOMO being an Apple Music user." — the UI is a
   differentiator vs. competitors.
@@ -190,7 +190,7 @@ Real tweets captured from `x.com/search?q=spotify ui design`:
 10. **Every surface earns its place.** If a row/section can't answer
     "why is this here," cut it. Spotify's Home is curated, not dense.
 11. **Accessibility is a design stance.** Focus rings, keyboard support,
-    contrast ≥ 4.5:1 for body text, disabled states that *look* disabled.
+    contrast ≥ 4.5:1 for body text, disabled states that _look_ disabled.
 12. **Toast feedback for saves.** "Added to Liked Songs" / "Removed…"
     via MUI `Snackbar` — small feedback, huge polish.
 

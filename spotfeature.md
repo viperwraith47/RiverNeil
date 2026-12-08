@@ -30,6 +30,12 @@ rules below are the concrete specs folded from that research into F1–F3.
   `useMediaSession`) are implemented and tested (98/98 passing). Not yet
   deployed; the specs below remain as the record of what shipped and the
   active build queue starts at **F8**.
+- **F8–F11: ✅ Completed** — search autocomplete + history + filters,
+  browse home feed (`useBrowse`/`HomeView`/`BrowseView`), artist pages
+  (`ArtistPage`), and related/autoplay (`useRelatedVideos`/`UpNext`/
+  `UpNextStrip`) are implemented and tested (144/144 passing; build, lint,
+  and Prettier clean). Not yet deployed; the specs below remain as the
+  record of what shipped and the active build queue starts at **F12**.
 - Remaining features below are ordered by completion, each building on the
   previous one.
 
@@ -55,7 +61,7 @@ rules below are the concrete specs folded from that research into F1–F3.
     states.
   - Typography: font family stack mirrors Spotify's `SpotifyMixUI`
     personality — system sans first (`-apple-system, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial`); headings bold (700) ~20px for shelf/section
+"Helvetica Neue", Arial`); headings bold (700) ~20px for shelf/section
     titles (h5/h6), body2 for track titles, caption for secondary metadata.
   - Shape: borderRadius 8 for cards/artwork (Spotify's large-device 8px
     spec), 4px for small controls, and `9999px` (pill) for buttons,
@@ -375,7 +381,7 @@ and result filters.
 - New `src/hooks/useBrowse.ts` fetching several categories in parallel and
   returning `{ category, title, videos }[]`.
 - Home route (`/`): horizontal scrolling rows (MUI `Box` + `overflow-x:
-  auto`) of `VideoCard`s, each with a section heading and "See all"
+auto`) of `VideoCard`s, each with a section heading and "See all"
   (routes to a full grid view of that category).
 - Loading skeleton rows (`Skeleton` cards) while fetching; error row with
   retry.
@@ -503,8 +509,7 @@ them.
 
 - Supabase migration `0003_recently_played.sql`: table
   `recently_played` (user_id, video_id, metadata, played_at; PK
-  user_id+video_id, upsert on play). Anonymous → `localStorage` capped at
-  24.
+  user_id+video_id, upsert on play). Anonymous → `localStorage` capped at 24.
 - Record on play: in `handlePlayVideo`/`handleJumpTo`/autoplay, call
   `recordPlay(video)` (fire-and-forget).
 - Home view row "Recently played" (most recent first); a full history
