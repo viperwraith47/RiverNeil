@@ -9,4 +9,4 @@ SEARCH_MAX_RESULTS = 24
 # Rate limit per IP per minute (0 or unset disables).
 RATE_LIMIT_MAX_PER_MIN = 120
 # Comma-separated origins allowed to call this API (unset allows all origins).
-ALLOWED_ORIGINS = ""
+ALLOWED_ORIGINS = "https://riverneil.pages.dev,http://localhost:5173"
