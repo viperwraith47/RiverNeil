@@ -294,6 +294,177 @@ Avoid modifying:
 
 Only touch protected areas when a genuine, unavoidable UI integration issue requires it. Explain any such change.
 
+### Migration order
+
+The phases below are dependency-ordered: each one assumes the previous phase's tokens
+and primitives already exist. Do not start a phase before the one above it is complete
+and its exit check passes. A visual phase that lands before its tokens exist produces
+copy-pasted values that then have to be hunted down later.
+
+**Baseline (verified before any edit, 2026-12-07)**
+
+| Gate | Result |
+| --- | --- |
+| `npm run build` | pass, 23.3s (`tsc -b` clean, 1037 kB JS bundle) |
+| `npm run lint` | pass, 0 errors / 0 warnings |
+| `npm test` | 37 files, 209 tests, 0 failures |
+
+Re-run all three after **every** phase. A phase is not done until all three are green
+again — never let a red state carry forward into the next phase, because the UI phases
+are long and a failure at the end becomes very hard to attribute.
+
+---
+
+**Phase 0 — Inventory and guardrails (no code changes)**
+
+- Write down every existing feature, its route, and the component that implements it
+  (playback, queue, search, discover, browse, artist, playlists, liked, recently played,
+  followed channels, auth, cloud sync, media session, keyboard shortcuts, PWA/SW).
+- Note the two facts that shape the whole migration:
+  - 30 of the 33 `src/components/*.tsx` files are already MUI, styled through `sx` and
+    the theme. Only `AuthModal.tsx`, `PlaylistsPanel.tsx` and `SaveToPlaylistDialog.tsx`
+    use hand-written CSS classes.
+  - The MUI palette in `src/theme.ts` (`#121212` / Spotify green `#1db954`) and the CSS
+    custom properties in `src/index.css` (`#161513` / amber `#e09a3e`) are two different,
+    conflicting designs. This contradiction is Phase 1's first job, not an afterthought.
+- Exit check: inventory written; all three gates green.
+
+**Phase 1 — Design tokens and theme (`src/theme.ts`)**
+
+- Reconcile the two palettes into one source of truth. Treat `theme.ts` as canonical and
+  make `index.css` consume the same values, or delete the duplicated set — never leave
+  two live definitions.
+- Define the token set the later phases will consume: surface tiers (deep / base /
+  strong / elevated), primary and accent, on-surface text tiers, divider and border
+  tiers, corner-radius scale, elevation/shadow scale, spacing scale, motion easing and
+  duration tokens.
+- Set `shape.borderRadius`, breakpoints and typography scale. Extend the existing custom
+  `Palette` interface (`surface`, `elevated`, `brandDark`) rather than replacing it, so
+  `theme.test.ts` and existing `theme.palette.*` reads keep working.
+- Do not change any component's markup yet. Exit check: build + tests green, tests for
+  `theme.ts` still meaningful.
+
+**Phase 2 — CSS foundation (`src/index.css`)**
+
+- Normalise the shared primitives (`.btn`, `.btn-primary`, `.btn-ghost`, `.icon-btn`,
+  `.glass`, `.modal*`, `.playlists*`, `.playlist-card*`) to read from the new tokens.
+- Add global safe-area handling; currently `env(safe-area-inset-*)` only appears on
+  `.modal-overlay`, so the app shell has no inset support at all yet.
+- Add body-level bottom padding so content clears the future bottom nav and mini-player.
+- Add the mobile overflow guard (`overflow-x: hidden` on the body exists — confirm it
+  survives the new layouts and add `min-width: 0` where flex children can still overflow).
+- Convert the three `lucide-react` components to `@mui/icons-material` (or the reverse)
+  so exactly one icon system ships. Right now 20 files import MUI icons and three import
+  lucide, which guarantees inconsistent icon weight and stroke.
+- Exit check: build + tests green; no visual change expected yet.
+
+**Phase 3 — App shell layout (`src/App.tsx`, minimal)**
+
+- Introduce the responsive shell skeleton only: mobile region vs. desktop region, the
+  routes container, and reserved space for bottom nav and the player bar. Keep every
+  hook, state variable, handler, route definition and prop verbatim — restructure JSX
+  placement, not application logic.
+- Use `useMediaQuery`/breakpoints as `Sidebar.tsx` and `TopBar.tsx` already do, rather
+  than a second responsive mechanism.
+- Keep the `youtube-player-host` div and the `Sidebar`/`TopBar`/`NowPlayingBar`/
+  `NowPlayingDialog`/`QueueDrawer` composition intact while the skeleton takes shape.
+- Exit check: build + tests green; app still renders and navigates identically.
+
+**Phase 4 — Navigation**
+
+- Add `BottomNav` (new component) with Home / Discover / Search / Library, wired to the
+  same `navigate()` calls and route paths the `Sidebar` already uses.
+- Restyle `Sidebar` to the new tokens and complete it against the brief: identity,
+  Home, Discover, Search, Library, Liked Songs, playlists, followed channels, account.
+- Decide the mobile account path before removing the hamburger — the `TopBar` avatar
+  menu is the natural home, and the auth flow must stay reachable.
+- Retire the temporary `Drawer` hamburger path on mobile once every destination is
+  reachable from `BottomNav`. Remove it only then, not before.
+- Exit check: all routes reachable from both form factors; `App.test.tsx` and
+  `Sidebar.test.tsx` green.
+
+**Phase 5 — Mini-player and now-playing**
+
+- Give the existing `NowPlayingBar` a mini-player resting presentation (artwork, title,
+  artist, play/pause, tap-to-expand) above `BottomNav` on mobile, and the expanded
+  control bar on desktop — one component, two presentations, driven by breakpoint.
+- Rework `NowPlayingDialog` into the immersive full-screen player: large artwork, title
+  and artist, progress and duration, play/pause, previous/next, shuffle, repeat, like,
+  queue access, additional track actions.
+- Preserve every existing prop and handler on both components. They already receive the
+  full set from `App.tsx`; the work is presentation, not new wiring.
+- Exit check: `NowPlayingBar.test.tsx` and `NowPlayingDialog.test.tsx` green; playback
+  survives navigation in both layouts.
+
+**Phase 6 — Desktop right panel**
+
+- Add a collapsible right panel holding queue / up next / current track, per the brief.
+- Reuse `QueueDrawer`, `UpNextStrip` and `UpNext` rather than forking their logic — the
+  panel is a presentation host, and the same queue component should serve the mobile
+  bottom sheet and the desktop panel.
+- Wire the toggle from the persistent bottom player's queue access.
+- Exit check: `QueueDrawer.test.tsx` and `UpNext.test.tsx` green.
+
+**Phase 7 — View-by-view restyle (one component per commit)**
+
+Restyle in this order, running the full test suite after each so a failure identifies
+exactly one component:
+
+1. `HomeView` (sections, rows, horizontal scrolling)
+2. `DiscoverPanel` and `BrowseView`
+3. `ResultsGrid` and `SearchBar`
+4. `ArtistPage` and `FollowButton`
+5. `PlaylistsPanel` and `PlaylistDetail`
+6. `LikedSongsView`, `RecentlyPlayedRow`
+7. Shared card/list primitives: `VideoCard`, `VideoGrid`, `TrackList`, `QueueList`
+
+- Update the assertions of any colocated test that couples to markup you legitimately
+  changed. This is expected friction across 20+ test files; treat "test asserts on a
+  `className` or role I intentionally restructured" as a test update, not a regression.
+- Exit check per component: its own test file and the full suite green.
+
+**Phase 8 — Dialogs and the last hand-written CSS**
+
+- Bring `AuthModal`, `SaveToPlaylistDialog`, `CreatePlaylistDialog`, `HeartButton`,
+  `ShareButton` and `PlayingIndicator` onto the token system. These are the only files
+  still carrying bespoke CSS classes.
+- Keep `AuthModal`'s behaviour (OTP, Google, sign out) exactly as-is.
+- Exit check: suite green; `grep -rl "className=" src` returns only files you knowingly kept.
+
+**Phase 9 — Motion, polish and optional accents**
+
+- Apply the motion tokens: page and overlay transitions, hover/active/selected states,
+  list reordering feedback. Audit every transition against
+  `@media (prefers-reduced-motion: reduce)`.
+- Landscape-derived accent colours from artwork thumbnails — optional and explicitly
+  "where practical" per the brief. Implement only if it degrades cleanly to the base
+  accent; never block shipping on it.
+- Exit check: no console errors; reduced-motion preference respected.
+
+**Phase 10 — Final verification sweep**
+
+- `npm run build`, `npm run lint`, `npm test` — all three must pass, and state the real
+  numbers in the final write-up.
+- Manual matrix at 320px, 390px, 768px, 1024px and 1440px: no horizontal scroll, 44px
+  minimum touch targets, readable type and spacing.
+- Functional walk-through in both form factors: navigation, playback across navigation,
+  seeking, volume, shuffle, repeat, queue reorder / remove / play next / move to top /
+  clear / jump, like, search, discover, playlist create / edit / delete / reorder,
+  liked songs, recently played, followed channels, auth and cloud sync, PWA install,
+  media session and keyboard shortcuts.
+- Confirm local and cloud playlists are still populated and in sync.
+
+---
+
+**Two structural constraints worth restating before you start**
+
+- `App.tsx` is 969 lines and owns all player, queue, playlist and auth state. Everything
+  the redesign needs flows down as typed props, so the layout work should stay in the
+  render tree. If you find yourself editing state logic, that is the signal you have
+  drifted into a rebuild rather than a redesign.
+- Test coupling is the main risk, not feature loss. Budget time for Phase 7's assertions
+  up front; the alternative is discovering them all at the end of a long phase.
+
 ## 8. Quality requirements
 
 The redesigned application must:
