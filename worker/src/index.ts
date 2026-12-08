@@ -183,18 +183,30 @@ export async function handleRequest(
         400,
       );
     }
+    const fallbackQuery = url.searchParams.get("q")?.trim() ?? "";
     const maxResults = clampMaxResults(
       url.searchParams.get("maxResults"),
       env.SEARCH_MAX_RESULTS,
     );
     const upstreamUrl = buildRelatedUrl(videoId, maxResults);
-    return handleCachedEndpoint(
+    const relatedResponse = await handleCachedEndpoint(
       upstreamUrl,
       (data) => ({ items: mapSearchItems(data) }),
       env,
       fetchImpl,
       cache,
     );
+    if (!relatedResponse.ok && fallbackQuery) {
+      const fallbackUrl = buildUpstreamUrl(fallbackQuery, maxResults);
+      return handleCachedEndpoint(
+        fallbackUrl,
+        (data) => ({ items: mapSearchItems(data) }),
+        env,
+        fetchImpl,
+        cache,
+      );
+    }
+    return relatedResponse;
   }
 
   return json(
