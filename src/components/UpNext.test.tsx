@@ -44,9 +44,9 @@ describe("UpNext", () => {
 
   it("renders skeletons while loading", () => {
     renderUpNext({ loading: true });
-    expect(document.querySelectorAll(".MuiSkeleton-root").length).toBeGreaterThan(
-      0,
-    );
+    expect(
+      document.querySelectorAll(".MuiSkeleton-root").length,
+    ).toBeGreaterThan(0);
   });
 
   it("shows the empty state with no related videos", () => {

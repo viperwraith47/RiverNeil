@@ -24,6 +24,7 @@ import MenuItem from "@mui/material/MenuItem";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import type { QueueState, Video } from "../lib/types";
+import { HeartButton } from "./HeartButton";
 import { PlayingIndicator } from "./PlayingIndicator";
 
 interface QueueListProps {
@@ -33,6 +34,8 @@ interface QueueListProps {
   onReorder: (from: number, to: number) => void;
   onPlayNext: (index: number) => void;
   onMoveToTop: (index: number) => void;
+  onToggleLike?: (video: Video) => void;
+  isLiked?: (videoId: string) => boolean;
 }
 
 interface SortableQueueItemProps {
@@ -43,6 +46,8 @@ interface SortableQueueItemProps {
   onRemove: (index: number) => void;
   onPlayNext: (index: number) => void;
   onMoveToTop: (index: number) => void;
+  onToggleLike?: (video: Video) => void;
+  isLiked?: (videoId: string) => boolean;
 }
 
 function SortableQueueItem({
@@ -53,6 +58,8 @@ function SortableQueueItem({
   onRemove,
   onPlayNext,
   onMoveToTop,
+  onToggleLike,
+  isLiked,
 }: SortableQueueItemProps) {
   const {
     attributes,
@@ -70,6 +77,8 @@ function SortableQueueItem({
     opacity: isDragging ? 0.4 : 1,
   };
 
+  const liked = isLiked?.(video.id) ?? false;
+
   return (
     <ListItem
       ref={setNodeRef}
@@ -77,6 +86,9 @@ function SortableQueueItem({
       disablePadding
       secondaryAction={
         <>
+          {onToggleLike && (
+            <HeartButton video={video} liked={liked} onToggle={onToggleLike} />
+          )}
           <IconButton
             size="small"
             onClick={(event) => setMenuAnchor(event.currentTarget)}
@@ -180,6 +192,8 @@ export function QueueList({
   onReorder,
   onPlayNext,
   onMoveToTop,
+  onToggleLike,
+  isLiked,
 }: QueueListProps) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -214,6 +228,8 @@ export function QueueList({
               onRemove={onRemove}
               onPlayNext={onPlayNext}
               onMoveToTop={onMoveToTop}
+              onToggleLike={onToggleLike}
+              isLiked={isLiked}
             />
           ))}
         </List>

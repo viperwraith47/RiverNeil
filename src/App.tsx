@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Box from "@mui/material/Box";
-import Typography from "@mui/material/Typography";
 import {
   BrowserRouter,
   Navigate,
@@ -16,9 +15,11 @@ import { ArtistPage } from "./components/ArtistPage";
 import { BrowseView } from "./components/BrowseView";
 import { DiscoverPanel, type DiscoverState } from "./components/DiscoverPanel";
 import { HomeView } from "./components/HomeView";
+import { LikedSongsView } from "./components/LikedSongsView";
 import { NowPlayingDialog } from "./components/NowPlayingDialog";
 import { NowPlayingBar } from "./components/NowPlayingBar";
 import { PlaylistsPanel } from "./components/PlaylistsPanel";
+import { PlaylistDetail } from "./components/PlaylistDetail";
 import { QueueDrawer } from "./components/QueueDrawer";
 import { ResultsGrid, type SearchState } from "./components/ResultsGrid";
 import { SaveToPlaylistDialog } from "./components/SaveToPlaylistDialog";
@@ -28,9 +29,13 @@ import { UpNextStrip } from "./components/UpNextStrip";
 import { useAuth } from "./hooks/useAuth";
 import { useBrowse } from "./hooks/useBrowse";
 import { useCloudPlaylists } from "./hooks/useCloudPlaylists";
+import { useFollowedChannels } from "./hooks/useFollowedChannels";
+import { useFollowedFeed } from "./hooks/useFollowedFeed";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
+import { useLikedSongs } from "./hooks/useLikedSongs";
 import { useLocalStorage } from "./hooks/useLocalStorage";
 import { useMediaSession } from "./hooks/useMediaSession";
+import { useRecentlyPlayed } from "./hooks/useRecentlyPlayed";
 import { useRelatedVideos } from "./hooks/useRelatedVideos";
 import { useYoutubePlayer } from "./hooks/useYoutubePlayer";
 import {
@@ -84,15 +89,29 @@ function createPlaylistId(): string {
     : `pl-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function FeatureStub({ title, note }: { title: string; note: string }) {
-  return (
-    <Box sx={{ textAlign: "center", py: 12 }}>
-      <Typography variant="h5">{title}</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-        {note}
-      </Typography>
-    </Box>
-  );
+function shuffleVideos(videos: Video[]): Video[] {
+  const copy = [...videos];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function reorderItems(items: Video[], from: number, to: number): Video[] {
+  if (
+    from === to ||
+    from < 0 ||
+    from >= items.length ||
+    to < 0 ||
+    to >= items.length
+  ) {
+    return items;
+  }
+  const next = [...items];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  return next;
 }
 
 function BrowseRoute({
@@ -120,11 +139,19 @@ function ArtistRoute({
   onPlayAll,
   onAddToQueue,
   onSaveToPlaylist,
+  onToggleFollow,
+  isFollowing,
+  isLiked,
+  onToggleLike,
 }: {
   onPlay: (video: Video) => void;
   onPlayAll: (videos: Video[]) => void;
   onAddToQueue: (video: Video) => void;
   onSaveToPlaylist: (video: Video) => void;
+  onToggleFollow: (channel: Channel) => void;
+  isFollowing: (channelId: string) => boolean;
+  isLiked: (videoId: string) => boolean;
+  onToggleLike: (video: Video) => void;
 }) {
   const { channelId } = useParams();
   return (
@@ -132,6 +159,64 @@ function ArtistRoute({
       channelId={channelId ?? ""}
       onPlay={onPlay}
       onPlayAll={onPlayAll}
+      onAddToQueue={onAddToQueue}
+      onSaveToPlaylist={onSaveToPlaylist}
+      onToggleFollow={onToggleFollow}
+      isFollowing={channelId ? isFollowing(channelId) : false}
+      isLiked={isLiked}
+      onToggleLike={onToggleLike}
+    />
+  );
+}
+
+function PlaylistRoute({
+  playlists,
+  onPlay,
+  onShuffle,
+  onDelete,
+  onRename,
+  onReorder,
+  onRemove,
+  onAddSongs,
+  onRequestLogin,
+  onToggleLike,
+  isLiked,
+  onAddToQueue,
+  onSaveToPlaylist,
+}: {
+  playlists: Playlist[];
+  onPlay: (items: Video[], startIndex?: number) => void;
+  onShuffle: (items: Video[]) => void;
+  onDelete: (id: string) => void;
+  onRename: (id: string, name: string) => Promise<void>;
+  onReorder: (id: string, from: number, to: number) => void;
+  onRemove: (id: string, index: number) => void;
+  onAddSongs: (id: string, videos: Video[]) => void;
+  onRequestLogin: () => void;
+  onToggleLike?: (video: Video) => void;
+  isLiked?: (videoId: string) => boolean;
+  onAddToQueue?: (video: Video) => void;
+  onSaveToPlaylist?: (video: Video) => void;
+}) {
+  const { id } = useParams();
+  const playlist = id
+    ? (playlists.find((candidate) => candidate.id === id) ?? null)
+    : null;
+  return (
+    <PlaylistDetail
+      playlist={playlist}
+      loading={false}
+      isOwner={Boolean(playlist)}
+      onPlay={onPlay}
+      onShuffle={onShuffle}
+      onDelete={onDelete}
+      onRename={onRename}
+      onReorder={onReorder}
+      onRemove={onRemove}
+      onAddSongs={onAddSongs}
+      onRequestLogin={onRequestLogin}
+      onToggleLike={onToggleLike}
+      isLiked={isLiked}
       onAddToQueue={onAddToQueue}
       onSaveToPlaylist={onSaveToPlaylist}
     />
@@ -176,6 +261,14 @@ export function AppRoutes() {
   const auth = useAuth();
   const cloud = useCloudPlaylists(auth.user);
   const { uploadPlaylist, refresh: refreshCloud } = cloud;
+  const liked = useLikedSongs(auth.user);
+  const recentlyPlayed = useRecentlyPlayed(auth.user);
+  const followed = useFollowedChannels(auth.user);
+  const followedChannels = useMemo(
+    () => followed.channels,
+    [followed.channels],
+  );
+  const followedFeed = useFollowedFeed(followedChannels);
 
   const cloudActive =
     auth.configured && !!auth.user && cloud.loaded && !cloud.error;
@@ -256,6 +349,7 @@ export function AppRoutes() {
     const video = currentVideo(next);
     setQueue(next);
     if (video) {
+      void recentlyPlayed.recordPlay(video);
       playVideo(video);
       return;
     }
@@ -267,7 +361,10 @@ export function AppRoutes() {
         if (updated === queueRef.current) return;
         setQueue(updated);
         const first = currentVideo(updated);
-        if (first) playVideo(first);
+        if (first) {
+          void recentlyPlayed.recordPlay(first);
+          playVideo(first);
+        }
       } catch {
         // Autoplay is best-effort — skip silently on failure.
       }
@@ -327,9 +424,10 @@ export function AppRoutes() {
     (video: Video) => {
       const next = playVideoInQueue(queue, video);
       setQueue(next);
+      void recentlyPlayed.recordPlay(video);
       playVideo(video);
     },
-    [playVideo, queue, setQueue],
+    [playVideo, queue, recentlyPlayed, setQueue],
   );
 
   const handleAddToQueue = useCallback(
@@ -385,9 +483,10 @@ export function AppRoutes() {
       const video = queue.items[index];
       if (!video) return;
       setQueue({ ...queue, currentIndex: index });
+      void recentlyPlayed.recordPlay(video);
       playVideo(video);
     },
-    [playVideo, queue, setQueue],
+    [playVideo, queue, recentlyPlayed, setQueue],
   );
 
   const handleRemoveAt = useCallback(
@@ -475,15 +574,87 @@ export function AppRoutes() {
     [cloudActive, cloud, localPlaylists, setLocalPlaylists],
   );
 
+  const handleRenamePlaylist = useCallback(
+    async (id: string, name: string) => {
+      if (cloudActive) {
+        await cloud.renamePlaylist(id, name);
+        return;
+      }
+      setLocalPlaylists((current) =>
+        current.map((playlist) =>
+          playlist.id === id ? { ...playlist, name } : playlist,
+        ),
+      );
+    },
+    [cloudActive, cloud, setLocalPlaylists],
+  );
+
+  const persistPlaylistItems = useCallback(
+    (id: string, items: Video[]) => {
+      if (cloudActive) {
+        void cloud.replacePlaylistItems(id, items).catch(() => {});
+        return;
+      }
+      setLocalPlaylists((current) =>
+        current.map((playlist) =>
+          playlist.id === id ? { ...playlist, items } : playlist,
+        ),
+      );
+    },
+    [cloudActive, cloud, setLocalPlaylists],
+  );
+
+  const handleReorderPlaylist = useCallback(
+    (id: string, from: number, to: number) => {
+      const target = playlists.find((playlist) => playlist.id === id);
+      if (!target) return;
+      persistPlaylistItems(id, reorderItems(target.items, from, to));
+    },
+    [persistPlaylistItems, playlists],
+  );
+
+  const handleRemovePlaylistTrack = useCallback(
+    (id: string, index: number) => {
+      const target = playlists.find((playlist) => playlist.id === id);
+      if (!target) return;
+      persistPlaylistItems(
+        id,
+        target.items.filter((_, itemIndex) => itemIndex !== index),
+      );
+    },
+    [persistPlaylistItems, playlists],
+  );
+
+  const handleAddSongsToPlaylist = useCallback(
+    (id: string, videos: Video[]) => {
+      if (cloudActive) {
+        void cloud.appendToPlaylist(id, videos).catch(() => {});
+        return;
+      }
+      setLocalPlaylists((current) =>
+        current.map((playlist) => {
+          if (playlist.id !== id) return playlist;
+          const fresh = videos.filter(
+            (video) => !playlist.items.some((item) => item.id === video.id),
+          );
+          if (fresh.length === 0) return playlist;
+          return { ...playlist, items: [...playlist.items, ...fresh] };
+        }),
+      );
+    },
+    [cloudActive, cloud, setLocalPlaylists],
+  );
+
   const handlePlayPlaylist = useCallback(
     (items: Video[], startIndex = 0) => {
       if (items.length === 0) return;
       const video = items[startIndex];
       if (!video) return;
       setQueue({ items, currentIndex: startIndex });
+      void recentlyPlayed.recordPlay(video);
       playVideo(video);
     },
-    [playVideo, setQueue],
+    [playVideo, recentlyPlayed, setQueue],
   );
 
   const video = currentVideo(queue);
@@ -532,6 +703,7 @@ export function AppRoutes() {
       <Box sx={{ display: "flex", minHeight: "100vh" }}>
         <Sidebar
           playlists={playlists}
+          followedChannels={followed.channels}
           onCreatePlaylist={handleCreatePlaylist}
           open={mobileNavOpen}
           onClose={() => setMobileNavOpen(false)}
@@ -570,6 +742,12 @@ export function AppRoutes() {
                     onAddToQueue={handleAddToQueue}
                     onSaveToPlaylist={setSaveTarget}
                     onSeeAll={(category) => navigate(`/browse/${category}`)}
+                    recentVideos={recentlyPlayed.recents}
+                    recentLoading={recentlyPlayed.loading}
+                    followedVideos={followedFeed.videos}
+                    followedLoading={followedFeed.loading}
+                    followedError={followedFeed.error}
+                    onRefreshFollowed={followedFeed.refresh}
                   />
                 }
               />
@@ -613,6 +791,12 @@ export function AppRoutes() {
                     onPlayAll={handlePlayPlaylist}
                     onAddToQueue={handleAddToQueue}
                     onSaveToPlaylist={setSaveTarget}
+                    onToggleFollow={(channel) =>
+                      void followed.toggleFollow(channel)
+                    }
+                    isFollowing={followed.isFollowing}
+                    isLiked={liked.isLiked}
+                    onToggleLike={liked.toggleLiked}
                   />
                 }
               />
@@ -632,18 +816,39 @@ export function AppRoutes() {
               <Route
                 path="/liked"
                 element={
-                  <FeatureStub
-                    title="Liked Songs"
-                    note="Coming with F12 — heart any track to build your library."
+                  <LikedSongsView
+                    videos={liked.likedSongs}
+                    loading={liked.loading}
+                    error={liked.error}
+                    onPlay={handlePlayPlaylist}
+                    onShuffle={(videos) =>
+                      handlePlayPlaylist(shuffleVideos(videos))
+                    }
+                    onRemove={(video) => void liked.toggleLiked(video)}
+                    onAddToQueue={handleAddToQueue}
+                    onSaveToPlaylist={setSaveTarget}
                   />
                 }
               />
               <Route
                 path="/playlist/:id"
                 element={
-                  <FeatureStub
-                    title="Playlist"
-                    note="Playlist pages arrive with F14."
+                  <PlaylistRoute
+                    playlists={playlists}
+                    onPlay={handlePlayPlaylist}
+                    onShuffle={(videos) =>
+                      handlePlayPlaylist(shuffleVideos(videos))
+                    }
+                    onDelete={handleDeletePlaylist}
+                    onRename={handleRenamePlaylist}
+                    onReorder={handleReorderPlaylist}
+                    onRemove={handleRemovePlaylistTrack}
+                    onAddSongs={handleAddSongsToPlaylist}
+                    onRequestLogin={() => setAuthOpen(true)}
+                    onToggleLike={liked.toggleLiked}
+                    isLiked={liked.isLiked}
+                    onAddToQueue={handleAddToQueue}
+                    onSaveToPlaylist={setSaveTarget}
                   />
                 }
               />
@@ -672,6 +877,8 @@ export function AppRoutes() {
         onVolume={handleVolumeChange}
         onOpenQueue={() => setQueueOpen(true)}
         onOpenNowPlaying={() => setNowPlayingOpen(true)}
+        liked={video ? liked.isLiked(video.id) : false}
+        onToggleLike={video ? liked.toggleLiked : undefined}
       />
 
       <UpNextStrip
@@ -690,6 +897,8 @@ export function AppRoutes() {
         onReorder={handleReorder}
         onPlayNext={handlePlayNext}
         onMoveToTop={handleMoveToTop}
+        onToggleLike={liked.toggleLiked}
+        isLiked={liked.isLiked}
       />
 
       <NowPlayingDialog
@@ -725,6 +934,8 @@ export function AppRoutes() {
         onToggleAutoplay={handleToggleAutoplay}
         onPlayNextVideo={handlePlayNextVideo}
         onAddToQueue={handleAddToQueue}
+        onToggleLike={liked.toggleLiked}
+        isLiked={liked.isLiked}
       />
 
       <SaveToPlaylistDialog

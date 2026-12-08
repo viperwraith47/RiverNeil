@@ -5,6 +5,7 @@ import Skeleton from "@mui/material/Skeleton";
 import Typography from "@mui/material/Typography";
 import { BROWSE_CATEGORIES } from "../lib/browse";
 import type { BrowseRow, Video } from "../lib/types";
+import { RecentlyPlayedRow } from "./RecentlyPlayedRow";
 import { VideoCard } from "./VideoCard";
 
 interface HomeViewProps {
@@ -16,6 +17,12 @@ interface HomeViewProps {
   onAddToQueue: (video: Video) => void;
   onSaveToPlaylist: (video: Video) => void;
   onSeeAll: (category: string) => void;
+  recentVideos?: Video[];
+  recentLoading?: boolean;
+  followedVideos?: Video[];
+  followedLoading?: boolean;
+  followedError?: string | null;
+  onRefreshFollowed?: () => void;
 }
 
 function RowHeading({
@@ -23,7 +30,7 @@ function RowHeading({
   onSeeAll,
 }: {
   title: string;
-  onSeeAll: () => void;
+  onSeeAll?: () => void;
 }) {
   return (
     <Box
@@ -35,9 +42,15 @@ function RowHeading({
       }}
     >
       <Typography variant="h6">{title}</Typography>
-      <Button size="small" endIcon={<KeyboardArrowRight />} onClick={onSeeAll}>
-        See all
-      </Button>
+      {onSeeAll && (
+        <Button
+          size="small"
+          endIcon={<KeyboardArrowRight />}
+          onClick={onSeeAll}
+        >
+          See all
+        </Button>
+      )}
     </Box>
   );
 }
@@ -61,9 +74,60 @@ export function HomeView({
   onAddToQueue,
   onSaveToPlaylist,
   onSeeAll,
+  recentVideos = [],
+  recentLoading = false,
+  followedVideos = [],
+  followedLoading = false,
+  followedError = null,
+  onRefreshFollowed,
 }: HomeViewProps) {
   return (
     <Box>
+      <RecentlyPlayedRow
+        videos={recentVideos}
+        loading={recentLoading}
+        onPlay={onPlay}
+        onAddToQueue={onAddToQueue}
+        onSaveToPlaylist={onSaveToPlaylist}
+      />
+
+      {(followedVideos.length > 0 || followedLoading || followedError) && (
+        <Box data-testid="followed-artists-row" sx={{ mb: 4 }}>
+          <RowHeading title="New from artists you follow" />
+          {followedLoading ? (
+            <Box sx={{ display: "flex", gap: 2, overflowX: "auto", pb: 1 }}>
+              {Array.from({ length: 6 }).map((_, index) => (
+                <SkeletonCard key={index} />
+              ))}
+            </Box>
+          ) : followedError ? (
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+              <Typography variant="body2" color="error">
+                {followedError}
+              </Typography>
+              {onRefreshFollowed && (
+                <Button size="small" onClick={onRefreshFollowed}>
+                  Retry
+                </Button>
+              )}
+            </Box>
+          ) : followedVideos.length > 0 ? (
+            <Box sx={{ display: "flex", gap: 2, overflowX: "auto", pb: 1 }}>
+              {followedVideos.map((video) => (
+                <Box key={video.id} sx={{ width: 200, flexShrink: 0 }}>
+                  <VideoCard
+                    video={video}
+                    onPlay={onPlay}
+                    onAddToQueue={onAddToQueue}
+                    onSaveToPlaylist={onSaveToPlaylist}
+                  />
+                </Box>
+              ))}
+            </Box>
+          ) : null}
+        </Box>
+      )}
+
       {BROWSE_CATEGORIES.map((category) => {
         const row = rows.find(
           (candidate) => candidate.category === category.slug,

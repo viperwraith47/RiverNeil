@@ -15,6 +15,7 @@ import Typography from "@mui/material/Typography";
 import type { PlayerStatus } from "../hooks/useYoutubePlayer";
 import { formatDuration } from "../lib/format";
 import type { QueueMode, Video } from "../lib/types";
+import { HeartButton } from "./HeartButton";
 import { PlayingIndicator } from "./PlayingIndicator";
 import { TransportControls } from "./TransportControls";
 
@@ -37,6 +38,8 @@ interface NowPlayingBarProps {
   onVolume: (volume: number) => void;
   onOpenQueue: () => void;
   onOpenNowPlaying: () => void;
+  onToggleLike?: (video: Video) => void;
+  liked?: boolean;
 }
 
 export function NowPlayingBar({
@@ -58,6 +61,8 @@ export function NowPlayingBar({
   onVolume,
   onOpenQueue,
   onOpenNowPlaying,
+  onToggleLike,
+  liked = false,
 }: NowPlayingBarProps) {
   const isPlaying = status === "playing";
 
@@ -114,6 +119,13 @@ export function NowPlayingBar({
                   >
                     {video.title}
                   </Typography>
+                  {onToggleLike && (
+                    <HeartButton
+                      video={video}
+                      liked={liked}
+                      onToggle={onToggleLike}
+                    />
+                  )}
                   {isPlaying && <PlayingIndicator />}
                 </Box>
                 <Typography

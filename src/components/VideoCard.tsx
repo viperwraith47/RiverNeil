@@ -17,12 +17,15 @@ import QueueMusicRounded from "@mui/icons-material/QueueMusicRounded";
 import { useNavigate } from "react-router-dom";
 import { formatDuration } from "../lib/format";
 import type { Video } from "../lib/types";
+import { HeartButton } from "./HeartButton";
 
 interface VideoCardProps {
   video: Video;
   onPlay: (video: Video) => void;
   onAddToQueue: (video: Video) => void;
   onSaveToPlaylist: (video: Video) => void;
+  onToggleLike?: (video: Video) => void;
+  liked?: boolean;
 }
 
 function truncate(text: string, max: number): string {
@@ -34,6 +37,8 @@ export function VideoCard({
   onPlay,
   onAddToQueue,
   onSaveToPlaylist,
+  onToggleLike,
+  liked = false,
 }: VideoCardProps) {
   const [hovered, setHovered] = useState(false);
   const isTouch = useMediaQuery("(hover: none)");
@@ -172,6 +177,9 @@ export function VideoCard({
           channelLabel
         )}
         <Stack direction="row" spacing={0.5} sx={{ mt: 0.5, ml: -0.5 }}>
+          {onToggleLike && (
+            <HeartButton video={video} liked={liked} onToggle={onToggleLike} />
+          )}
           <Tooltip title="Add to queue">
             <IconButton
               size="small"

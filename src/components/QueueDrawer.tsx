@@ -4,7 +4,7 @@ import Button from "@mui/material/Button";
 import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
 import Typography from "@mui/material/Typography";
-import type { QueueState } from "../lib/types";
+import type { QueueState, Video } from "../lib/types";
 import { QueueList } from "./QueueList";
 
 interface QueueDrawerProps {
@@ -17,6 +17,8 @@ interface QueueDrawerProps {
   onReorder: (from: number, to: number) => void;
   onPlayNext: (index: number) => void;
   onMoveToTop: (index: number) => void;
+  onToggleLike?: (video: Video) => void;
+  isLiked?: (videoId: string) => boolean;
 }
 
 export function QueueDrawer({
@@ -29,6 +31,8 @@ export function QueueDrawer({
   onReorder,
   onPlayNext,
   onMoveToTop,
+  onToggleLike,
+  isLiked,
 }: QueueDrawerProps) {
   return (
     <Drawer open={open} onClose={onClose} anchor="right">
@@ -99,6 +103,8 @@ export function QueueDrawer({
               onReorder={onReorder}
               onPlayNext={onPlayNext}
               onMoveToTop={onMoveToTop}
+              onToggleLike={onToggleLike}
+              isLiked={isLiked}
             />
           </Box>
         )}

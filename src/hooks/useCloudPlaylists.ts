@@ -12,6 +12,9 @@ interface UseCloudPlaylistsResult {
   createPlaylist: (name: string) => Promise<string | null>;
   deletePlaylist: (id: string) => Promise<void>;
   saveToPlaylist: (playlistId: string, video: Video) => Promise<void>;
+  renamePlaylist: (id: string, name: string) => Promise<void>;
+  appendToPlaylist: (id: string, videos: Video[]) => Promise<void>;
+  replacePlaylistItems: (id: string, items: Video[]) => Promise<void>;
   uploadPlaylist: (playlist: Playlist) => Promise<void>;
   refresh: () => Promise<void>;
 }
@@ -100,6 +103,115 @@ export function useCloudPlaylists(user: User | null): UseCloudPlaylistsResult {
     [playlists],
   );
 
+  const renamePlaylist = useCallback(
+    async (id: string, name: string) => {
+      if (!supabase) throw new Error("Supabase is not configured");
+      const trimmed = name.trim();
+      if (!trimmed) return;
+
+      const previous = playlists;
+      setPlaylists((current) =>
+        current.map((playlist) =>
+          playlist.id === id ? { ...playlist, name: trimmed } : playlist,
+        ),
+      );
+      const { error: updateError } = await supabase
+        .from("playlists")
+        .update({ name: trimmed })
+        .eq("id", id);
+      if (updateError) {
+        setPlaylists(previous);
+        setError(updateError.message);
+        throw new Error(updateError.message);
+      }
+    },
+    [playlists],
+  );
+
+  const appendToPlaylist = useCallback(
+    async (id: string, videos: Video[]) => {
+      if (!supabase) throw new Error("Supabase is not configured");
+      const target = playlists.find((playlist) => playlist.id === id);
+      if (!target || videos.length === 0) return;
+
+      const fresh = videos.filter(
+        (video) => !target.items.some((item) => item.id === video.id),
+      );
+      if (fresh.length === 0) return;
+
+      const previous = playlists;
+      const next = playlists.map((playlist) =>
+        playlist.id === id
+          ? { ...playlist, items: [...playlist.items, ...fresh] }
+          : playlist,
+      );
+      setPlaylists(next);
+
+      const { error: insertError } = await supabase
+        .from("playlist_items")
+        .insert(
+          fresh.map((video, index) => ({
+            playlist_id: id,
+            video_id: video.id,
+            title: video.title,
+            channel: video.channel,
+            thumbnail: video.thumbnail,
+            duration: video.duration ?? null,
+            position: target.items.length + index,
+          })),
+        );
+      if (insertError) {
+        setPlaylists(previous);
+        setError(insertError.message);
+        throw new Error(insertError.message);
+      }
+    },
+    [playlists],
+  );
+
+  const replacePlaylistItems = useCallback(
+    async (id: string, items: Video[]) => {
+      if (!supabase) throw new Error("Supabase is not configured");
+      const previous = playlists;
+      setPlaylists((current) =>
+        current.map((playlist) =>
+          playlist.id === id ? { ...playlist, items } : playlist,
+        ),
+      );
+
+      const { error: deleteError } = await supabase
+        .from("playlist_items")
+        .delete()
+        .eq("playlist_id", id);
+      if (deleteError) {
+        setPlaylists(previous);
+        setError(deleteError.message);
+        throw new Error(deleteError.message);
+      }
+
+      if (items.length === 0) return;
+      const { error: insertError } = await supabase
+        .from("playlist_items")
+        .insert(
+          items.map((video, index) => ({
+            playlist_id: id,
+            video_id: video.id,
+            title: video.title,
+            channel: video.channel,
+            thumbnail: video.thumbnail,
+            duration: video.duration ?? null,
+            position: index,
+          })),
+        );
+      if (insertError) {
+        setPlaylists(previous);
+        setError(insertError.message);
+        throw new Error(insertError.message);
+      }
+    },
+    [playlists],
+  );
+
   const saveToPlaylist = useCallback(
     async (playlistId: string, video: Video) => {
       if (!supabase) throw new Error("Supabase is not configured");
@@ -175,6 +287,9 @@ export function useCloudPlaylists(user: User | null): UseCloudPlaylistsResult {
     createPlaylist,
     deletePlaylist,
     saveToPlaylist,
+    renamePlaylist,
+    appendToPlaylist,
+    replacePlaylistItems,
     uploadPlaylist,
     refresh: fetchPlaylists,
   };

@@ -22,6 +22,8 @@ import {
 import { fetchChannel } from "../api/youtube";
 import { formatDuration } from "../lib/format";
 import type { Channel, Video } from "../lib/types";
+import { FollowButton } from "./FollowButton";
+import { HeartButton } from "./HeartButton";
 import { VideoGrid } from "./VideoGrid";
 
 interface ArtistPageProps {
@@ -30,6 +32,10 @@ interface ArtistPageProps {
   onPlayAll: (videos: Video[]) => void;
   onAddToQueue: (video: Video) => void;
   onSaveToPlaylist: (video: Video) => void;
+  onToggleFollow?: (channel: Channel) => void;
+  isFollowing?: boolean;
+  onToggleLike?: (video: Video) => void;
+  isLiked?: (videoId: string) => boolean;
 }
 
 const TOP_TRACKS_COUNT = 5;
@@ -50,6 +56,10 @@ export function ArtistPage({
   onPlayAll,
   onAddToQueue,
   onSaveToPlaylist,
+  onToggleFollow,
+  isFollowing,
+  onToggleLike,
+  isLiked,
 }: ArtistPageProps) {
   const [channel, setChannel] = useState<Channel | null>(null);
   const [items, setItems] = useState<Video[]>([]);
@@ -156,12 +166,21 @@ export function ArtistPage({
             >
               Shuffle
             </Button>
-            <Button
-              variant={following ? "outlined" : "contained"}
-              onClick={() => setFollowing((current) => !current)}
-            >
-              {following ? "Following" : "Follow"}
-            </Button>
+            {onToggleFollow && (
+              <FollowButton
+                channel={channel}
+                followed={isFollowing ?? false}
+                onToggle={onToggleFollow}
+              />
+            )}
+            {!onToggleFollow && (
+              <Button
+                variant={following ? "outlined" : "contained"}
+                onClick={() => setFollowing((current) => !current)}
+              >
+                {following ? "Following" : "Follow"}
+              </Button>
+            )}
           </Stack>
         </Box>
       </Box>
@@ -237,6 +256,13 @@ export function ArtistPage({
                       <BookmarkAddRounded fontSize="small" />
                     </IconButton>
                   </Tooltip>
+                  {onToggleLike && (
+                    <HeartButton
+                      video={video}
+                      liked={isLiked?.(video.id) ?? false}
+                      onToggle={onToggleLike}
+                    />
+                  )}
                 </Stack>
               </ListItem>
             ))}
@@ -254,6 +280,8 @@ export function ArtistPage({
             onPlay={onPlay}
             onAddToQueue={onAddToQueue}
             onSaveToPlaylist={onSaveToPlaylist}
+            onToggleLike={onToggleLike}
+            isLiked={isLiked}
           />
         </Box>
       )}

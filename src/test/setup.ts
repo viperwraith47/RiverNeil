@@ -31,4 +31,21 @@ if (typeof window !== "undefined") {
     writable: true,
     value: ResizeObserverStub,
   });
+
+  Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+    writable: true,
+    value: () => ({
+      fillStyle: "",
+      fillRect: () => {},
+      beginPath: () => {},
+      arc: () => {},
+      fill: () => {},
+      drawImage: () => {},
+    }),
+  });
+
+  Object.defineProperty(HTMLCanvasElement.prototype, "toDataURL", {
+    writable: true,
+    value: () => "data:image/jpeg;base64,stub",
+  });
 }

@@ -7,6 +7,8 @@ interface VideoGridProps {
   onPlay: (video: Video) => void;
   onAddToQueue: (video: Video) => void;
   onSaveToPlaylist: (video: Video) => void;
+  onToggleLike?: (video: Video) => void;
+  isLiked?: (videoId: string) => boolean;
 }
 
 export function VideoGrid({
@@ -14,6 +16,8 @@ export function VideoGrid({
   onPlay,
   onAddToQueue,
   onSaveToPlaylist,
+  onToggleLike,
+  isLiked,
 }: VideoGridProps) {
   return (
     <Box
@@ -30,6 +34,8 @@ export function VideoGrid({
           onPlay={onPlay}
           onAddToQueue={onAddToQueue}
           onSaveToPlaylist={onSaveToPlaylist}
+          onToggleLike={onToggleLike}
+          liked={isLiked?.(video.id) ?? false}
         />
       ))}
     </Box>

@@ -45,6 +45,8 @@ interface NowPlayingDialogProps {
   onReorder: (from: number, to: number) => void;
   onPlayNext: (index: number) => void;
   onMoveToTop: (index: number) => void;
+  onToggleLike?: (video: Video) => void;
+  isLiked?: (videoId: string) => boolean;
   relatedVideos: Video[];
   relatedLoading: boolean;
   autoplay: boolean;
@@ -77,6 +79,8 @@ export function NowPlayingDialog({
   onReorder,
   onPlayNext,
   onMoveToTop,
+  onToggleLike,
+  isLiked,
   relatedVideos,
   relatedLoading,
   autoplay,
@@ -291,6 +295,8 @@ export function NowPlayingDialog({
                     onReorder={onReorder}
                     onPlayNext={onPlayNext}
                     onMoveToTop={onMoveToTop}
+                    onToggleLike={onToggleLike}
+                    isLiked={isLiked}
                   />
                 )}
               </Box>
