@@ -356,7 +356,7 @@ export function AppRoutes() {
     if (!safeSettings.autoplay || !lastVideo) return;
     void (async () => {
       try {
-        const relatedVideos = await fetchRelated(lastVideo.id);
+        const relatedVideos = await fetchRelated(lastVideo.id, lastVideo.title);
         const updated = autoplayQueue(queueRef.current, relatedVideos);
         if (updated === queueRef.current) return;
         setQueue(updated);

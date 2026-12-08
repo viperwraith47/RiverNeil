@@ -20,7 +20,7 @@ export function useRelatedVideos(video: Video | null): RelatedVideosState {
 
     let cancelled = false;
     setState({ videos: [], loading: true });
-    void fetchRelated(video.id)
+    void fetchRelated(video.id, video.title)
       .then((videos) => {
         if (!cancelled) setState({ videos, loading: false });
       })
