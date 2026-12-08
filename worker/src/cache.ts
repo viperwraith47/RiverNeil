@@ -1,6 +1,8 @@
 export interface CacheLike {
   get(key: string): Promise<unknown>;
   set(key: string, value: unknown, ttlSeconds: number): Promise<void>;
+  getStale(key: string): Promise<unknown>;
+  setStale(key: string, value: unknown): Promise<void>;
 }
 
 /**
@@ -9,6 +11,7 @@ export interface CacheLike {
  */
 export class MemoryCache implements CacheLike {
   private entries = new Map<string, { value: unknown; expiresAt: number }>();
+  private staleEntries = new Map<string, unknown>();
 
   async get(key: string): Promise<unknown> {
     const entry = this.entries.get(key);
@@ -26,6 +29,14 @@ export class MemoryCache implements CacheLike {
       value,
       expiresAt: Date.now() + ttlSeconds * 1000,
     });
+  }
+
+  async getStale(key: string): Promise<unknown> {
+    return this.staleEntries.has(key) ? this.staleEntries.get(key) : null;
+  }
+
+  async setStale(key: string, value: unknown): Promise<void> {
+    this.staleEntries.set(key, value);
   }
 }
 
@@ -52,6 +63,22 @@ class CloudflareCache implements CacheLike {
       },
     });
     await this.defaultCache.put(key, response);
+  }
+
+  async getStale(key: string): Promise<unknown> {
+    const response = await this.defaultCache.match(`${key}:stale`);
+    if (!response) return null;
+    return response.json();
+  }
+
+  async setStale(key: string, value: unknown): Promise<void> {
+    const response = new Response(JSON.stringify(value), {
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "s-maxage=86400",
+      },
+    });
+    await this.defaultCache.put(`${key}:stale`, response);
   }
 }
 

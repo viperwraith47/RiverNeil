@@ -10,6 +10,7 @@ import {
   useParams,
 } from "react-router-dom";
 import { discoverVideos, fetchRelated, searchVideos } from "./api/youtube";
+import { supabase } from "./api/supabase";
 import { AuthModal } from "./components/AuthModal";
 import { ArtistPage } from "./components/ArtistPage";
 import { BrowseView } from "./components/BrowseView";
@@ -55,11 +56,12 @@ import {
   removeAt,
   shuffleQueue,
 } from "./lib/queue";
-import { mergeLocalIntoCloud } from "./lib/sync";
+import { mapRowsToPlaylists, mergeLocalIntoCloud } from "./lib/sync";
 import type {
   Channel,
   PlayerSettings,
   Playlist,
+  PlaylistRow,
   QueueState,
   Video,
 } from "./lib/types";
@@ -183,6 +185,7 @@ function PlaylistRoute({
   isLiked,
   onAddToQueue,
   onSaveToPlaylist,
+  onTogglePublic,
 }: {
   playlists: Playlist[];
   onPlay: (items: Video[], startIndex?: number) => void;
@@ -197,16 +200,55 @@ function PlaylistRoute({
   isLiked?: (videoId: string) => boolean;
   onAddToQueue?: (video: Video) => void;
   onSaveToPlaylist?: (video: Video) => void;
+  onTogglePublic?: (id: string, isPublic: boolean) => Promise<void>;
 }) {
   const { id } = useParams();
+  const [remote, setRemote] = useState<Playlist | null>(null);
+  const [remoteLoading, setRemoteLoading] = useState(false);
+
+  useEffect(() => {
+    if (!id) return;
+    if (playlists.some((playlist) => playlist.id === id)) {
+      setRemote(null);
+      return;
+    }
+    let active = true;
+    setRemoteLoading(true);
+    void (async () => {
+      try {
+        if (!supabase) return;
+        const { data, error } = await supabase
+          .from("playlists")
+          .select(
+            "id, name, is_public, created_at, playlist_items(id, playlist_id, video_id, title, channel, thumbnail, duration, position, added_at)",
+          )
+          .eq("id", id)
+          .maybeSingle();
+        if (active && !error && data) {
+          setRemote(mapRowsToPlaylists([data as PlaylistRow])[0]);
+        } else if (active) {
+          setRemote(null);
+        }
+      } catch {
+        if (active) setRemote(null);
+      } finally {
+        if (active) setRemoteLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [id, playlists]);
+
+  const owned = Boolean(id && playlists.some((playlist) => playlist.id === id));
   const playlist = id
-    ? (playlists.find((candidate) => candidate.id === id) ?? null)
+    ? (playlists.find((candidate) => candidate.id === id) ?? remote)
     : null;
   return (
     <PlaylistDetail
       playlist={playlist}
-      loading={false}
-      isOwner={Boolean(playlist)}
+      loading={remoteLoading}
+      isOwner={owned}
       onPlay={onPlay}
       onShuffle={onShuffle}
       onDelete={onDelete}
@@ -219,6 +261,7 @@ function PlaylistRoute({
       isLiked={isLiked}
       onAddToQueue={onAddToQueue}
       onSaveToPlaylist={onSaveToPlaylist}
+      onTogglePublic={onTogglePublic}
     />
   );
 }
@@ -235,6 +278,13 @@ export function AppRoutes() {
     [settings],
   );
   const queueRef = useRef(queue);
+  const commitQueue = useCallback(
+    (next: QueueState | ((current: QueueState) => QueueState)) => {
+      queueEpochRef.current += 1;
+      setQueue(next);
+    },
+    [setQueue],
+  );
   useEffect(() => {
     queueRef.current = queue;
   }, [queue]);
@@ -249,12 +299,15 @@ export function AppRoutes() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [saveTarget, setSaveTarget] = useState<Video | null>(null);
   const [search, setSearch] = useState<SearchState>(EMPTY_SEARCH);
+  const [discoverRetry, setDiscoverRetry] = useState(0);
   const browse = useBrowse();
   const [volume, setVolumeState] = useState(80);
   const restoredRef = useRef(false);
-  const discoverLoadedRef = useRef(false);
   const syncedRef = useRef(false);
+  const queueEpochRef = useRef(0);
   const prevUserIdRef = useRef<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncAttempt, setSyncAttempt] = useState(0);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -264,14 +317,16 @@ export function AppRoutes() {
   const liked = useLikedSongs(auth.user);
   const recentlyPlayed = useRecentlyPlayed(auth.user);
   const followed = useFollowedChannels(auth.user);
+  const migrateLiked = liked.migrateLocalToCloud;
+  const migrateRecents = recentlyPlayed.migrateLocalToCloud;
+  const migrateFollows = followed.migrateLocalToCloud;
   const followedChannels = useMemo(
     () => followed.channels,
     [followed.channels],
   );
   const followedFeed = useFollowedFeed(followedChannels);
 
-  const cloudActive =
-    auth.configured && !!auth.user && cloud.loaded && !cloud.error;
+  const cloudActive = auth.configured && !!auth.user && cloud.loaded;
   const playlists = cloudActive ? cloud.playlists : localPlaylists;
 
   const cloudPlaylistsRef = useRef<Playlist[]>([]);
@@ -288,7 +343,7 @@ export function AppRoutes() {
     }
   }, [auth.user, setLocalPlaylists]);
 
-  // One-time per login: upload anonymous local playlists into the cloud.
+  // One-time per login: upload anonymous local data into the cloud.
   useEffect(() => {
     if (!auth.configured || !auth.user) {
       syncedRef.current = false;
@@ -297,18 +352,22 @@ export function AppRoutes() {
     if (!cloud.loaded || cloud.loading) return;
     if (syncedRef.current) return;
     syncedRef.current = true;
+    setSyncError(null);
 
     const plan = mergeLocalIntoCloud(localPlaylists, cloud.playlists);
-    if (plan.toCreate.length === 0) return;
-
     void (async () => {
       try {
         for (const playlist of plan.toCreate) {
           await uploadPlaylist(playlist);
         }
+        await Promise.all([migrateLiked(), migrateRecents(), migrateFollows()]);
         await refreshCloud();
-      } catch {
-        // Best effort — errors surface via cloud.error in the playlists panel.
+      } catch (error) {
+        // Keep the failure visible and allow retry.
+        syncedRef.current = false;
+        setSyncError(
+          error instanceof Error ? error.message : "Could not sync your data.",
+        );
       }
     })();
   }, [
@@ -318,8 +377,12 @@ export function AppRoutes() {
     cloud.loading,
     cloud.playlists,
     localPlaylists,
+    migrateFollows,
+    migrateLiked,
+    migrateRecents,
     refreshCloud,
     uploadPlaylist,
+    syncAttempt,
   ]);
 
   const {
@@ -329,6 +392,7 @@ export function AppRoutes() {
     duration,
     playVideo,
     cueVideo,
+    stopVideo,
     togglePlay,
     seekTo,
     setVolume: setPlayerVolume,
@@ -342,11 +406,17 @@ export function AppRoutes() {
     if (playerReady) setPlayerVolume(volume);
   }, [playerReady, setPlayerVolume, volume]);
 
+  useEffect(() => {
+    if (!playerReady) return;
+    if (!currentVideo(queue)) stopVideo();
+  }, [playerReady, queue, stopVideo]);
+
   function handleEnded() {
     const current = queueRef.current;
     const lastVideo = currentVideo(current);
     const next = moveForward(current, safeSettings.repeat);
     const video = currentVideo(next);
+    const epoch = queueEpochRef.current;
     setQueue(next);
     if (video) {
       void recentlyPlayed.recordPlay(video);
@@ -357,6 +427,7 @@ export function AppRoutes() {
     void (async () => {
       try {
         const relatedVideos = await fetchRelated(lastVideo.id, lastVideo.title);
+        if (queueEpochRef.current !== epoch) return;
         const updated = autoplayQueue(queueRef.current, relatedVideos);
         if (updated === queueRef.current) return;
         setQueue(updated);
@@ -403,8 +474,7 @@ export function AppRoutes() {
   }, []);
 
   useEffect(() => {
-    if (location.pathname !== "/discover" || discoverLoadedRef.current) return;
-    discoverLoadedRef.current = true;
+    if (location.pathname !== "/discover") return;
     setDiscover({ results: [], loading: true, error: null });
     void discoverVideos()
       .then((results) => setDiscover({ results, loading: false, error: null }))
@@ -418,44 +488,44 @@ export function AppRoutes() {
               : "Discover failed. Try again.",
         }),
       );
-  }, [location.pathname]);
+  }, [location.pathname, discoverRetry]);
 
   const handlePlayVideo = useCallback(
     (video: Video) => {
       const next = playVideoInQueue(queue, video);
-      setQueue(next);
+      commitQueue(next);
       void recentlyPlayed.recordPlay(video);
       playVideo(video);
     },
-    [playVideo, queue, recentlyPlayed, setQueue],
+    [commitQueue, playVideo, queue, recentlyPlayed],
   );
 
   const handleAddToQueue = useCallback(
     (video: Video) => {
-      setQueue(enqueue(queue, video));
+      commitQueue(enqueue(queue, video));
     },
-    [queue, setQueue],
+    [commitQueue, queue],
   );
 
   const handleNext = useCallback(() => {
     const next = moveForward(queue, safeSettings.repeat);
     const video = currentVideo(next);
-    setQueue(next);
+    commitQueue(next);
     if (video) playVideo(video);
-  }, [playVideo, queue, setQueue, safeSettings.repeat]);
+  }, [commitQueue, playVideo, queue, safeSettings.repeat]);
 
   const handlePrevious = useCallback(() => {
     const next = moveBack(queue);
     const video = currentVideo(next);
-    setQueue(next);
+    commitQueue(next);
     if (video) playVideo(video);
-  }, [playVideo, queue, setQueue]);
+  }, [commitQueue, playVideo, queue]);
 
   const handleToggleShuffle = useCallback(() => {
     const nextShuffle = !safeSettings.shuffle;
     setSettings({ ...safeSettings, shuffle: nextShuffle });
-    if (nextShuffle) setQueue(shuffleQueue(queue));
-  }, [queue, setQueue, setSettings, safeSettings]);
+    if (nextShuffle) commitQueue(shuffleQueue(queue));
+  }, [commitQueue, queue, setSettings, safeSettings]);
 
   const handleCycleRepeat = useCallback(() => {
     const nextRepeat =
@@ -473,48 +543,48 @@ export function AppRoutes() {
 
   const handlePlayNextVideo = useCallback(
     (nextVideo: Video) => {
-      setQueue((current) => insertNext(current, nextVideo));
+      commitQueue((current) => insertNext(current, nextVideo));
     },
-    [setQueue],
+    [commitQueue],
   );
 
   const handleJumpTo = useCallback(
     (index: number) => {
       const video = queue.items[index];
       if (!video) return;
-      setQueue({ ...queue, currentIndex: index });
+      commitQueue({ ...queue, currentIndex: index });
       void recentlyPlayed.recordPlay(video);
       playVideo(video);
     },
-    [playVideo, queue, recentlyPlayed, setQueue],
+    [commitQueue, playVideo, queue, recentlyPlayed],
   );
 
   const handleRemoveAt = useCallback(
     (index: number) => {
-      setQueue(removeAt(queue, index));
+      commitQueue(removeAt(queue, index));
     },
-    [queue, setQueue],
+    [commitQueue, queue],
   );
 
   const handleReorder = useCallback(
     (from: number, to: number) => {
-      setQueue((current) => reorder(current, from, to));
+      commitQueue((current) => reorder(current, from, to));
     },
-    [setQueue],
+    [commitQueue],
   );
 
   const handlePlayNext = useCallback(
     (index: number) => {
-      setQueue((current) => playNextInQueue(current, index));
+      commitQueue((current) => playNextInQueue(current, index));
     },
-    [setQueue],
+    [commitQueue],
   );
 
   const handleMoveToTop = useCallback(
     (index: number) => {
-      setQueue((current) => moveToTop(current, index));
+      commitQueue((current) => moveToTop(current, index));
     },
-    [setQueue],
+    [commitQueue],
   );
 
   const handleVolumeChange = useCallback((next: number) => {
@@ -650,11 +720,26 @@ export function AppRoutes() {
       if (items.length === 0) return;
       const video = items[startIndex];
       if (!video) return;
-      setQueue({ items, currentIndex: startIndex });
+      commitQueue({ items, currentIndex: startIndex });
       void recentlyPlayed.recordPlay(video);
       playVideo(video);
     },
-    [playVideo, recentlyPlayed, setQueue],
+    [commitQueue, playVideo, recentlyPlayed],
+  );
+
+  const handleTogglePublicPlaylist = useCallback(
+    async (id: string, isPublic: boolean) => {
+      if (cloudActive) {
+        await cloud.setPlaylistPublic(id, isPublic);
+        return;
+      }
+      setLocalPlaylists((current) =>
+        current.map((playlist) =>
+          playlist.id === id ? { ...playlist, isPublic } : playlist,
+        ),
+      );
+    },
+    [cloudActive, cloud, setLocalPlaylists],
   );
 
   const video = currentVideo(queue);
@@ -770,6 +855,7 @@ export function AppRoutes() {
                     onPlay={handlePlayVideo}
                     onAddToQueue={handleAddToQueue}
                     onSaveToPlaylist={setSaveTarget}
+                    onRetry={() => setDiscoverRetry((n) => n + 1)}
                   />
                 }
               />
@@ -809,7 +895,8 @@ export function AppRoutes() {
                     onDelete={handleDeletePlaylist}
                     onCreate={handleCreatePlaylist}
                     cloudSynced={cloudActive}
-                    cloudError={cloudActive ? null : cloud.error}
+                    cloudError={cloud.error ?? syncError}
+                    onRetrySync={() => setSyncAttempt((n) => n + 1)}
                   />
                 }
               />
@@ -845,6 +932,7 @@ export function AppRoutes() {
                     onRemove={handleRemovePlaylistTrack}
                     onAddSongs={handleAddSongsToPlaylist}
                     onRequestLogin={() => setAuthOpen(true)}
+                    onTogglePublic={handleTogglePublicPlaylist}
                     onToggleLike={liked.toggleLiked}
                     isLiked={liked.isLiked}
                     onAddToQueue={handleAddToQueue}
@@ -893,7 +981,7 @@ export function AppRoutes() {
         onClose={() => setQueueOpen(false)}
         onJumpTo={handleJumpTo}
         onRemove={handleRemoveAt}
-        onClear={() => setQueue(EMPTY_QUEUE)}
+        onClear={() => commitQueue(EMPTY_QUEUE)}
         onReorder={handleReorder}
         onPlayNext={handlePlayNext}
         onMoveToTop={handleMoveToTop}

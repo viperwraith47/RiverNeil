@@ -31,6 +31,7 @@ declare global {
     cueVideoById(videoId: string): void;
     playVideo(): void;
     pauseVideo(): void;
+    stopVideo(): void;
     getPlayerState(): number;
     getCurrentTime(): number;
     getDuration(): number;

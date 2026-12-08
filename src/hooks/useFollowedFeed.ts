@@ -1,16 +1,23 @@
-import { useCallback, useEffect, useState } from "react";
-import { fetchChannel } from "../api/youtube";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { fetchChannel, isDemoMode } from "../api/youtube";
 import type { Channel, Video } from "../lib/types";
 
 const MAX_FEED_VIDEOS = 24;
 
 export function useFollowedFeed(channels: Channel[]) {
+  const activeChannels = useMemo(
+    () =>
+      isDemoMode
+        ? channels
+        : channels.filter((channel) => !channel.id.startsWith("channel-")),
+    [channels],
+  );
   const [videos, setVideos] = useState<Video[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    if (channels.length === 0) {
+    if (activeChannels.length === 0) {
       setVideos([]);
       setError(null);
       return;
@@ -19,7 +26,7 @@ export function useFollowedFeed(channels: Channel[]) {
     setError(null);
     try {
       const results = await Promise.all(
-        channels.map((channel) => fetchChannel(channel.id)),
+        activeChannels.map((channel) => fetchChannel(channel.id)),
       );
       const seen = new Map<string, Video>();
       for (const result of results) {
@@ -33,7 +40,7 @@ export function useFollowedFeed(channels: Channel[]) {
     } finally {
       setLoading(false);
     }
-  }, [channels]);
+  }, [activeChannels]);
 
   useEffect(() => {
     void load();

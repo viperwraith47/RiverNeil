@@ -54,7 +54,7 @@ function popularResponse(items: unknown[] = [UPSTREAM_POPULAR_ITEM]): Response {
 
 function makeFetchMock(response: Response | (() => Response)) {
   const mock = vi.fn(async (_input: RequestInfo | URL) =>
-    typeof response === "function" ? response() : response,
+    typeof response === "function" ? response() : response.clone(),
   );
   return mock;
 }
@@ -223,6 +223,20 @@ describe("worker /api/search", () => {
     expect(long.status).toBe(400);
   });
 
+  it("returns 400 when q is too short", async () => {
+    const response = await handleRequest(
+      new Request("https://riverneil.pages.dev/api/search?q=a"),
+      ENV,
+      {
+        fetchImpl: makeFetchMock(upstreamResponse()),
+        cache: new MemoryCache(),
+      },
+    );
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("QUERY_TOO_SHORT");
+  });
+
   it("returns a config error when the API key is missing", async () => {
     const response = await handleRequest(
       await searchRequest(),
@@ -285,7 +299,8 @@ describe("worker /api/search", () => {
       cache,
     });
     expect(second.headers.get("cf-cache-status")).toBe("HIT");
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    // First request: search + duration enrichment; second: cache hit.
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
   it("expires cached entries after the TTL", async () => {
@@ -301,7 +316,127 @@ describe("worker /api/search", () => {
       fetchImpl,
       cache,
     });
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    // Two requests, each hitting upstream for search + enrichment (TTL 0).
+    expect(fetchImpl).toHaveBeenCalledTimes(4);
+  });
+
+  it("hydrates durations via a batched videos call", async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("youtube/v3/videos")) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                id: "abc123",
+                snippet: {
+                  title: "Lo-fi Beats",
+                  channelTitle: "Lofi Girl",
+                  thumbnails: {
+                    medium: {
+                      url: "https://i.ytimg.com/vi/abc123/mqdefault.jpg",
+                    },
+                  },
+                },
+                contentDetails: { duration: "PT3M45S" },
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return upstreamResponse();
+    });
+
+    const response = await handleRequest(await searchRequest(), ENV, {
+      fetchImpl,
+      cache: new MemoryCache(),
+    });
+    const body = (await response.json()) as {
+      items: Array<{ id: string; duration?: number }>;
+    };
+    expect(body.items[0]).toMatchObject({ id: "abc123", duration: 225 });
+  });
+
+  it("serves stale cached data when upstream fails", async () => {
+    const env = { ...ENV, YOUTUBE_CACHE_TTL_SECONDS: 0 };
+    const cache = new MemoryCache();
+    const ok = await handleRequest(await searchRequest("song"), env, {
+      fetchImpl: makeFetchMock(upstreamResponse()),
+      cache,
+    });
+    expect(ok.status).toBe(200);
+
+    const failing = makeFetchMock(
+      () =>
+        new Response(
+          JSON.stringify({
+            error: {
+              code: 403,
+              message: "quotaExceeded",
+              errors: [{ reason: "quotaExceeded" }],
+            },
+          }),
+          { status: 403, headers: { "Content-Type": "application/json" } },
+        ),
+    );
+    const stale = await handleRequest(await searchRequest("song"), env, {
+      fetchImpl: failing,
+      cache,
+    });
+    expect(stale.status).toBe(200);
+    expect(stale.headers.get("X-Cache")).toBe("STALE");
+    const body = (await stale.json()) as { items: Array<{ id: string }> };
+    expect(body.items[0].id).toBe("abc123");
+  });
+
+  it("rate limits per IP when configured", async () => {
+    const env = { ...ENV, RATE_LIMIT_MAX_PER_MIN: 2 };
+    const cache = new MemoryCache();
+    const first = await handleRequest(await searchRequest("rate"), env, {
+      fetchImpl: makeFetchMock(upstreamResponse()),
+      cache,
+    });
+    expect(first.status).toBe(200);
+    const second = await handleRequest(await searchRequest("rate"), env, {
+      fetchImpl: makeFetchMock(upstreamResponse()),
+      cache: new MemoryCache(),
+    });
+    expect(second.status).toBe(200);
+    const third = await handleRequest(await searchRequest("rate"), env, {
+      fetchImpl: makeFetchMock(upstreamResponse()),
+      cache: new MemoryCache(),
+    });
+    expect(third.status).toBe(429);
+  });
+
+  it("restricts CORS to allowed origins when configured", async () => {
+    const env = { ...ENV, ALLOWED_ORIGINS: "https://app.example.com" };
+    const matching = await handleRequest(
+      new Request("https://riverneil.pages.dev/api/search?q=lofi", {
+        headers: { Origin: "https://app.example.com" },
+      }),
+      env,
+      {
+        fetchImpl: makeFetchMock(upstreamResponse()),
+        cache: new MemoryCache(),
+      },
+    );
+    expect(matching.headers.get("Access-Control-Allow-Origin")).toBe(
+      "https://app.example.com",
+    );
+
+    const blocked = await handleRequest(
+      new Request("https://riverneil.pages.dev/api/search?q=lofi", {
+        headers: { Origin: "https://evil.example.com" },
+      }),
+      env,
+      {
+        fetchImpl: makeFetchMock(upstreamResponse()),
+        cache: new MemoryCache(),
+      },
+    );
+    expect(blocked.headers.get("Access-Control-Allow-Origin")).toBeNull();
   });
 
   it("clamps maxResults to the allowed range", async () => {

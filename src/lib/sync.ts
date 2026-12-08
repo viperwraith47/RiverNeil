@@ -30,6 +30,7 @@ export function mapRowsToPlaylists(rows: PlaylistRow[]): Playlist[] {
     id: row.id,
     name: row.name,
     createdAt: Date.parse(row.created_at) || Date.now(),
+    isPublic: row.is_public,
     items: [...row.playlist_items]
       .sort(
         (a, b) =>

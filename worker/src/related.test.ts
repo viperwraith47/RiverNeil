@@ -29,7 +29,7 @@ function searchResponse(items: unknown[] = [UPSTREAM_ITEM]): Response {
 }
 
 function makeFetchMock(response: Response) {
-  return vi.fn(async (_input: RequestInfo | URL) => response);
+  return vi.fn(async (_input: RequestInfo | URL) => response.clone());
 }
 
 function relatedRequest(videoId = "abc123", extra = "") {
@@ -84,6 +84,7 @@ describe("worker /api/related", () => {
       cache,
     });
     expect(second.headers.get("cf-cache-status")).toBe("HIT");
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    // First request: related search + duration enrichment; second: cache hit.
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 });

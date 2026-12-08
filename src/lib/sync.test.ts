@@ -61,6 +61,7 @@ describe("mapRowsToPlaylists", () => {
         id: "pl-1",
         owner_id: "user-1",
         name: "Roadtrip",
+        is_public: false,
         created_at: "2026-01-01T00:00:00Z",
         playlist_items: [
           {
@@ -94,6 +95,7 @@ describe("mapRowsToPlaylists", () => {
         id: "pl-1",
         name: "Roadtrip",
         createdAt: Date.parse("2026-01-01T00:00:00Z"),
+        isPublic: false,
         items: [
           {
             id: "vid-1",

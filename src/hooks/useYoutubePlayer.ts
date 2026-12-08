@@ -101,6 +101,12 @@ export function useYoutubePlayer({
     playerRef.current?.cueVideoById(video.id);
   }, []);
 
+  const stopVideo = useCallback(() => {
+    playerRef.current?.stopVideo();
+    setStatus("idle");
+    setCurrentTime(0);
+  }, []);
+
   const togglePlay = useCallback(() => {
     const player = playerRef.current;
     if (!player) return;
@@ -126,6 +132,7 @@ export function useYoutubePlayer({
     duration,
     playVideo,
     cueVideo,
+    stopVideo,
     togglePlay,
     seekTo,
     setVolume,

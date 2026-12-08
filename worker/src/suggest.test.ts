@@ -168,6 +168,7 @@ describe("worker /api/browse", () => {
 
     const second = await handleRequest(request(), ENV, { fetchImpl, cache });
     expect(second.headers.get("cf-cache-status")).toBe("HIT");
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    // First request: category search + duration enrichment; second: cache hit.
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 });

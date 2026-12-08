@@ -10,6 +10,7 @@ interface PlaylistsPanelProps {
   onCreate: (name: string) => void;
   cloudSynced?: boolean;
   cloudError?: string | null;
+  onRetrySync?: () => void;
 }
 
 export function PlaylistsPanel({
@@ -19,6 +20,7 @@ export function PlaylistsPanel({
   onCreate,
   cloudSynced = false,
   cloudError = null,
+  onRetrySync,
 }: PlaylistsPanelProps) {
   const [name, setName] = useState("");
   const [createPending, setCreatePending] = useState(false);
@@ -65,7 +67,17 @@ export function PlaylistsPanel({
 
       {cloudError && (
         <p className="playlists__error" role="alert">
-          Cloud sync error: {cloudError} — showing local playlists.
+          Cloud sync error: {cloudError}
+          {onRetrySync && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={onRetrySync}
+              style={{ marginLeft: 8 }}
+            >
+              Retry
+            </button>
+          )}
         </p>
       )}
 

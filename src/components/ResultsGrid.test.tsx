@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { ResultsGrid, type SearchState } from "./ResultsGrid";
-import type { Playlist, Video } from "../lib/types";
+import type { Video } from "../lib/types";
 
 const videos: Video[] = [
   { id: "v1", title: "One", channel: "Ch A", thumbnail: "t1", duration: 60 },
@@ -58,40 +58,28 @@ describe("ResultsGrid", () => {
   });
 
   describe("result filters", () => {
-    const playlists: Playlist[] = [
-      {
-        id: "pl1",
-        name: "My Lofi Mix",
-        createdAt: 0,
-        items: [videos[0]],
-      },
-    ];
-
-    it("filters results by Songs/Artists/Playlists chips", async () => {
+    it("toggles between the All and Songs chips", async () => {
       const user = userEvent.setup();
-      renderGrid({ query: "lofi", results: videos }, { playlists });
+      renderGrid({ query: "lofi", results: videos });
 
       expect(screen.getAllByRole("button", { name: /^Play / })).toHaveLength(2);
 
       await user.click(screen.getByRole("button", { name: "Songs" }));
       expect(screen.getAllByRole("button", { name: /^Play / })).toHaveLength(2);
 
-      await user.click(screen.getByRole("button", { name: "Artists" }));
-      expect(screen.getByText(/no artists found/i)).toBeInTheDocument();
-
-      await user.click(screen.getByRole("button", { name: "Playlists" }));
-      expect(screen.getByText("My Lofi Mix")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "All" }));
+      expect(screen.getAllByRole("button", { name: /^Play / })).toHaveLength(2);
     });
 
-    it("shows empty state when a filter matches nothing", async () => {
-      const user = userEvent.setup();
+    it("does not expose unimplemented Artists/Playlists chips", () => {
       renderGrid({ query: "lofi", results: videos });
 
-      await user.click(screen.getByRole("button", { name: "Playlists" }));
-      expect(screen.getByText(/no playlists match/i)).toBeInTheDocument();
-
-      await user.click(screen.getByRole("button", { name: "Artists" }));
-      expect(screen.getByText(/no artists found/i)).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Artists" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Playlists" }),
+      ).not.toBeInTheDocument();
     });
   });
 });

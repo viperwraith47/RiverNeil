@@ -10,15 +10,23 @@ export interface KeyboardShortcutHandlers {
   onCycleRepeat: () => void;
 }
 
-const EDITABLE_TAGS = new Set(["INPUT", "TEXTAREA"]);
+const INTERACTIVE_TAGS = new Set([
+  "INPUT",
+  "TEXTAREA",
+  "SELECT",
+  "BUTTON",
+  "A",
+]);
 
 function isEditableTarget(target: Element | null): boolean {
   if (!target) {
     return false;
   }
+  const element = target as HTMLElement;
   return (
-    EDITABLE_TAGS.has(target.tagName) ||
-    (target as HTMLElement).isContentEditable
+    INTERACTIVE_TAGS.has(element.tagName) ||
+    element.isContentEditable ||
+    element.getAttribute("role") === "button"
   );
 }
 

@@ -124,6 +124,7 @@ describe("worker /api/channel", () => {
     await handleRequest(await channelRequest(), ENV, { fetchImpl, cache });
     await handleRequest(await channelRequest(), ENV, { fetchImpl, cache });
 
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    // First request: channel info + videos + duration enrichment (all cached).
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
 });

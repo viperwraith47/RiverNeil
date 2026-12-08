@@ -90,9 +90,7 @@ describe("HomeView", () => {
   it("renders followed-artists row when follows exist", () => {
     renderHome({ followedVideos: [video("f1")] });
     expect(screen.getByTestId("followed-artists-row")).toBeInTheDocument();
-    expect(
-      screen.getByText("New from artists you follow"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("New from artists you follow")).toBeInTheDocument();
     expect(screen.getByText("Video f1")).toBeInTheDocument();
   });
 

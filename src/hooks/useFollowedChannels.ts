@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
+import { isDemoMode } from "../api/youtube";
 import { isSupabaseConfigured, supabase } from "../api/supabase";
 import type { Channel } from "../lib/types";
 import { useLocalStorage } from "./useLocalStorage";
@@ -11,6 +12,7 @@ export interface UseFollowedChannelsResult {
   error: string | null;
   isFollowing: (channelId: string) => boolean;
   toggleFollow: (channel: Channel) => Promise<void>;
+  migrateLocalToCloud: () => Promise<void>;
   refresh: () => Promise<void>;
 }
 
@@ -40,7 +42,7 @@ export function useFollowedChannels(
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const cloudUser = isSupabaseConfigured && user ? user : null;
+  const cloudUser = !isDemoMode && isSupabaseConfigured && user ? user : null;
 
   const fetchChannels = useCallback(async () => {
     if (!supabase) return;
@@ -126,6 +128,28 @@ export function useFollowedChannels(
     [channels, cloudUser, localChannels, setLocalChannels],
   );
 
+  const migrateLocalToCloud = useCallback(async () => {
+    if (!supabase || !cloudUser) return;
+    if (localChannels.length === 0) {
+      setLocalChannels([]);
+      return;
+    }
+    const rows = localChannels.map((channel) => ({
+      user_id: cloudUser.id,
+      channel_id: channel.id,
+      channel_title: channel.title,
+      channel_thumb: channel.thumbnail,
+    }));
+    const { error: insertError } = await supabase
+      .from("followed_channels")
+      .upsert(rows, {
+        onConflict: "user_id,channel_id",
+        ignoreDuplicates: true,
+      });
+    if (insertError) throw new Error(insertError.message);
+    setLocalChannels([]);
+  }, [cloudUser, localChannels, setLocalChannels]);
+
   return {
     channels: activeChannels,
     loading,
@@ -133,6 +157,7 @@ export function useFollowedChannels(
     error,
     isFollowing,
     toggleFollow,
+    migrateLocalToCloud,
     refresh: fetchChannels,
   };
 }

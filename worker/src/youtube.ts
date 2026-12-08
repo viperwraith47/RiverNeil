@@ -14,7 +14,7 @@ export interface Channel {
   description?: string;
 }
 
-interface YouTubeSearchResponse {
+export interface YouTubeSearchResponse {
   items?: Array<{
     id?: { videoId?: string };
     snippet?: {
@@ -29,7 +29,7 @@ interface YouTubeSearchResponse {
   }>;
 }
 
-interface YouTubeVideoResponse {
+export interface YouTubeVideoResponse {
   items?: Array<{
     id?: string;
     snippet?: {
@@ -45,7 +45,7 @@ interface YouTubeVideoResponse {
   }>;
 }
 
-interface YouTubeChannelResponse {
+export interface YouTubeChannelResponse {
   items?: Array<{
     id?: string | { channelId?: string };
     snippet?: {
@@ -117,6 +117,15 @@ export function buildPopularUrl(maxResults: number, apiKey?: string): URL {
   url.searchParams.set("chart", "mostPopular");
   url.searchParams.set("videoCategoryId", "10");
   url.searchParams.set("maxResults", String(maxResults));
+  if (apiKey) url.searchParams.set("key", apiKey);
+  return url;
+}
+
+export function buildVideosByIdUrl(videoIds: string[], apiKey?: string): URL {
+  const url = new URL("https://www.googleapis.com/youtube/v3/videos");
+  url.searchParams.set("part", "snippet,contentDetails");
+  url.searchParams.set("id", videoIds.join(","));
+  url.searchParams.set("maxResults", String(Math.min(videoIds.length, 50)));
   if (apiKey) url.searchParams.set("key", apiKey);
   return url;
 }

@@ -5,12 +5,8 @@ import MusicOffRounded from "@mui/icons-material/MusicOffRounded";
 import SearchOffRounded from "@mui/icons-material/SearchOffRounded";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
-import List from "@mui/material/List";
-import ListItem from "@mui/material/ListItem";
-import ListItemButton from "@mui/material/ListItemButton";
-import ListItemText from "@mui/material/ListItemText";
 import Typography from "@mui/material/Typography";
-import type { Playlist, Video } from "../lib/types";
+import type { Video } from "../lib/types";
 import { VideoGrid } from "./VideoGrid";
 
 export interface SearchState {
@@ -25,15 +21,11 @@ interface ResultsGridProps {
   onPlay: (video: Video) => void;
   onAddToQueue: (video: Video) => void;
   onSaveToPlaylist: (video: Video) => void;
-  playlists?: Playlist[];
-  onOpenPlaylist?: (id: string) => void;
 }
 
 const FILTERS = [
   { id: "all", label: "All" },
   { id: "songs", label: "Songs" },
-  { id: "artists", label: "Artists" },
-  { id: "playlists", label: "Playlists" },
 ] as const;
 
 type FilterId = (typeof FILTERS)[number]["id"];
@@ -43,8 +35,6 @@ export function ResultsGrid({
   onPlay,
   onAddToQueue,
   onSaveToPlaylist,
-  playlists = [],
-  onOpenPlaylist,
 }: ResultsGridProps) {
   const [filter, setFilter] = useState<FilterId>("all");
 
@@ -84,54 +74,7 @@ export function ResultsGrid({
     );
   }
 
-  const matchedPlaylists = playlists.filter((playlist) =>
-    playlist.name.toLowerCase().includes(search.query.toLowerCase()),
-  );
-
   const renderFilterContent = () => {
-    if (filter === "playlists") {
-      if (matchedPlaylists.length === 0) {
-        return (
-          <Box sx={{ textAlign: "center", py: 10 }}>
-            <MusicOffRounded sx={{ fontSize: 40, color: "text.disabled" }} />
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-              No playlists match “{search.query}”.
-            </Typography>
-          </Box>
-        );
-      }
-      return (
-        <List>
-          {matchedPlaylists.map((playlist) => (
-            <ListItem key={playlist.id} disablePadding>
-              <ListItemButton
-                onClick={() => onOpenPlaylist?.(playlist.id)}
-                disabled={!onOpenPlaylist}
-              >
-                <ListItemText
-                  primary={playlist.name}
-                  secondary={`${playlist.items.length} ${
-                    playlist.items.length === 1 ? "track" : "tracks"
-                  }`}
-                />
-              </ListItemButton>
-            </ListItem>
-          ))}
-        </List>
-      );
-    }
-
-    if (filter === "artists") {
-      return (
-        <Box sx={{ textAlign: "center", py: 10 }}>
-          <MusicOffRounded sx={{ fontSize: 40, color: "text.disabled" }} />
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-            No artists found for “{search.query}”.
-          </Typography>
-        </Box>
-      );
-    }
-
     if (search.results.length === 0) {
       return (
         <Box sx={{ textAlign: "center", py: 10 }}>

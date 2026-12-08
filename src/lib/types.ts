@@ -38,6 +38,7 @@ export interface Playlist {
   name: string;
   createdAt: number;
   items: Video[];
+  isPublic?: boolean;
 }
 
 export interface PlaylistItemRow {
@@ -56,6 +57,7 @@ export interface PlaylistRow {
   id: string;
   owner_id: string;
   name: string;
+  is_public: boolean;
   created_at: string;
   playlist_items: PlaylistItemRow[];
 }

@@ -36,6 +36,7 @@ interface PlaylistDetailProps {
   onRemove: (id: string, index: number) => void;
   onAddSongs: (id: string, videos: Video[]) => void;
   onRequestLogin: () => void;
+  onTogglePublic?: (id: string, isPublic: boolean) => Promise<void>;
   searchFn?: (query: string) => Promise<Video[]>;
   onToggleLike?: (video: Video) => void;
   isLiked?: (videoId: string) => boolean;
@@ -72,6 +73,7 @@ export function PlaylistDetail({
   onRemove,
   onAddSongs,
   onRequestLogin,
+  onTogglePublic,
   searchFn = searchVideos,
   onToggleLike,
   isLiked,
@@ -256,6 +258,16 @@ export function PlaylistDetail({
               url={`${window.location.origin}/playlist/${playlist.id}`}
               title={playlist.name}
             />
+            {isOwner && onTogglePublic && (
+              <Button
+                variant={playlist.isPublic ? "contained" : "outlined"}
+                onClick={() =>
+                  void onTogglePublic(playlist.id, !playlist.isPublic)
+                }
+              >
+                {playlist.isPublic ? "Public" : "Make public"}
+              </Button>
+            )}
             {isOwner && (
               <Button
                 color="error"

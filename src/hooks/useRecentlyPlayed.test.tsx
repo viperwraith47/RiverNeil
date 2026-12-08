@@ -156,7 +156,7 @@ describe("useRecentlyPlayed", () => {
     expect(result.current.error).toBeNull();
   });
 
-  it("surfaces upsert errors without throwing", async () => {
+  it("rolls back the optimistic update and rethrows on upsert errors", async () => {
     supabaseMock.configured = true;
     supabaseMock.rows = [];
     supabaseMock.upsertError = new Error("upsert boom");
@@ -165,10 +165,12 @@ describe("useRecentlyPlayed", () => {
     await waitFor(() => expect(result.current.loaded).toBe(true));
 
     await act(async () => {
-      await result.current.recordPlay(makeVideo("v1"));
+      await expect(result.current.recordPlay(makeVideo("v1"))).rejects.toThrow(
+        "upsert boom",
+      );
     });
 
-    expect(result.current.recents[0].id).toBe("v1");
+    expect(result.current.recents).toHaveLength(0);
     expect(result.current.error).toBe("upsert boom");
   });
 });

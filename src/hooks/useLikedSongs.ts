@@ -11,6 +11,7 @@ export interface UseLikedSongsResult {
   error: string | null;
   isLiked: (videoId: string) => boolean;
   toggleLiked: (video: Video) => Promise<void>;
+  migrateLocalToCloud: () => Promise<void>;
   refresh: () => Promise<void>;
 }
 
@@ -149,6 +150,30 @@ export function useLikedSongs(user: User | null): UseLikedSongsResult {
     await fetchLiked();
   }, [isAnonymous, fetchLiked]);
 
+  const migrateLocalToCloud = useCallback(async () => {
+    if (!supabase || !user) return;
+    if (localLiked.length === 0) {
+      setLocalLiked([]);
+      return;
+    }
+    const rows = localLiked.map((video) => ({
+      user_id: user.id,
+      video_id: video.id,
+      title: video.title,
+      channel: video.channel,
+      thumbnail: video.thumbnail,
+      duration: video.duration ?? null,
+    }));
+    const { error: insertError } = await supabase
+      .from("liked_songs")
+      .upsert(rows, {
+        onConflict: "user_id,video_id",
+        ignoreDuplicates: true,
+      });
+    if (insertError) throw new Error(insertError.message);
+    setLocalLiked([]);
+  }, [localLiked, user, setLocalLiked]);
+
   return {
     likedSongs,
     loading,
@@ -156,6 +181,7 @@ export function useLikedSongs(user: User | null): UseLikedSongsResult {
     error,
     isLiked,
     toggleLiked,
+    migrateLocalToCloud,
     refresh,
   };
 }

@@ -18,6 +18,51 @@ vi.mock("./api/youtube", () => ({
   loadYouTubeIframeApi: vi.fn(() => new Promise(() => {})),
 }));
 
+vi.mock("./api/supabase", () => {
+  const publicPlaylist = {
+    id: "pub1",
+    name: "Public Mix",
+    is_public: true,
+    created_at: "2026-12-01T00:00:00.000Z",
+    playlist_items: [
+      {
+        id: "item-1",
+        playlist_id: "pub1",
+        video_id: "v1",
+        title: "Track One",
+        channel: "Artist",
+        thumbnail: "",
+        duration: 120,
+        position: 0,
+        added_at: "2026-12-01T00:00:00.000Z",
+      },
+    ],
+  };
+
+  return {
+    isSupabaseConfigured: true,
+    supabase: {
+      auth: {
+        getSession: vi.fn(async () => ({ data: { session: null } })),
+        onAuthStateChange: vi.fn(() => ({
+          data: { subscription: { unsubscribe: vi.fn() } },
+        })),
+      },
+      from: vi.fn(() => ({
+        select: vi.fn(() => ({
+          eq: vi.fn((_column: string, id: string) => ({
+            maybeSingle: vi.fn(async () =>
+              id === "pub1"
+                ? { data: publicPlaylist, error: null }
+                : { data: null, error: null },
+            ),
+          })),
+        })),
+      })),
+    },
+  };
+});
+
 function matchMediaStub(query: string) {
   return {
     matches: true,
@@ -70,11 +115,22 @@ describe("App deep links", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("shows a login prompt for non-owners", () => {
+  it("shows a login prompt for non-owners", async () => {
     renderAppAt("/playlist/missing");
-    expect(screen.getByText("This playlist is private")).toBeInTheDocument();
     expect(
-      screen.getByText(/log in to view your playlists/i),
+      await screen.findByText("This playlist is private"),
     ).toBeInTheDocument();
+    expect(
+      await screen.findByText(/log in to view your playlists/i),
+    ).toBeInTheDocument();
+  });
+
+  it("renders a public shared playlist read-only", async () => {
+    renderAppAt("/playlist/pub1");
+    expect(await screen.findByText("Public Mix")).toBeInTheDocument();
+    expect(screen.getByText("Track One")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete" }),
+    ).not.toBeInTheDocument();
   });
 });

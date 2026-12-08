@@ -1,5 +1,6 @@
 import AutoAwesomeRounded from "@mui/icons-material/AutoAwesomeRounded";
 import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import Typography from "@mui/material/Typography";
 import type { Video } from "../lib/types";
@@ -16,6 +17,7 @@ interface DiscoverPanelProps {
   onPlay: (video: Video) => void;
   onAddToQueue: (video: Video) => void;
   onSaveToPlaylist: (video: Video) => void;
+  onRetry?: () => void;
 }
 
 export function DiscoverPanel({
@@ -23,6 +25,7 @@ export function DiscoverPanel({
   onPlay,
   onAddToQueue,
   onSaveToPlaylist,
+  onRetry,
 }: DiscoverPanelProps) {
   if (discover.loading) {
     return (
@@ -41,6 +44,11 @@ export function DiscoverPanel({
         <Typography variant="body2" color="error">
           {discover.error}
         </Typography>
+        {onRetry && (
+          <Button variant="outlined" sx={{ mt: 2 }} onClick={onRetry}>
+            Retry
+          </Button>
+        )}
       </Box>
     );
   }
