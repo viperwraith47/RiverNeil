@@ -62,6 +62,7 @@ export function useCloudPlaylists(user: User | null): UseCloudPlaylistsResult {
   const createPlaylist = useCallback(
     async (name: string): Promise<string | null> => {
       if (!supabase) throw new Error("Supabase is not configured");
+      if (!user) throw new Error("Sign in to create playlists");
       const id = crypto.randomUUID();
       const playlist: Playlist = {
         id,
@@ -72,7 +73,7 @@ export function useCloudPlaylists(user: User | null): UseCloudPlaylistsResult {
       setPlaylists((current) => [...current, playlist]);
       const { error: insertError } = await supabase
         .from("playlists")
-        .insert({ id, name });
+        .insert({ id, name, owner_id: user.id });
       if (insertError) {
         setPlaylists((current) => current.filter((item) => item.id !== id));
         setError(insertError.message);
@@ -80,7 +81,7 @@ export function useCloudPlaylists(user: User | null): UseCloudPlaylistsResult {
       }
       return id;
     },
-    [],
+    [user],
   );
 
   const deletePlaylist = useCallback(
@@ -247,17 +248,23 @@ export function useCloudPlaylists(user: User | null): UseCloudPlaylistsResult {
     [playlists],
   );
 
-  const uploadPlaylist = useCallback(async (playlist: Playlist) => {
-    if (!supabase) throw new Error("Supabase is not configured");
-    const { error: playlistError } = await supabase
-      .from("playlists")
-      .upsert({ id: playlist.id, name: playlist.name });
-    if (playlistError) throw new Error(playlistError.message);
+  const uploadPlaylist = useCallback(
+    async (playlist: Playlist) => {
+      if (!supabase) throw new Error("Supabase is not configured");
+      if (!user) throw new Error("Sign in to upload playlists");
+      const { error: playlistError } = await supabase
+        .from("playlists")
+        .upsert({
+          id: playlist.id,
+          name: playlist.name,
+          owner_id: user.id,
+        });
+      if (playlistError) throw new Error(playlistError.message);
 
-    if (playlist.items.length > 0) {
-      const { error: itemsError } = await supabase
-        .from("playlist_items")
-        .upsert(
+      if (playlist.items.length > 0) {
+        const { error: itemsError } = await supabase
+          .from("playlist_items")
+          .upsert(
           playlist.items.map((video, index) => ({
             playlist_id: playlist.id,
             video_id: video.id,
@@ -268,16 +275,18 @@ export function useCloudPlaylists(user: User | null): UseCloudPlaylistsResult {
             position: index,
           })),
           { onConflict: "playlist_id,video_id", ignoreDuplicates: true },
-        );
-      if (itemsError) throw new Error(itemsError.message);
-    }
+          );
+        if (itemsError) throw new Error(itemsError.message);
+      }
 
-    setPlaylists((current) =>
-      current.some((item) => item.id === playlist.id)
-        ? current
-        : [...current, playlist],
-    );
-  }, []);
+      setPlaylists((current) =>
+        current.some((item) => item.id === playlist.id)
+          ? current
+          : [...current, playlist],
+      );
+    },
+    [user],
+  );
 
   return {
     playlists,
