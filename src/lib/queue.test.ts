@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { QueueState, Video } from "./types";
-import { currentVideo, moveToTop, playNext, reorder } from "./queue";
+import {
+  autoplayQueue,
+  currentVideo,
+  enqueueMany,
+  insertNext,
+  moveToTop,
+  playNext,
+  reorder,
+} from "./queue";
 
 function video(id: string): Video {
   return { id, title: `Video ${id}`, channel: "Channel", thumbnail: "" };
@@ -61,5 +69,71 @@ describe("queue reorder", () => {
     const next = reorder(state, 1, 3);
     expect(next.items.map((item) => item.id)).toEqual(["a", "c", "d", "b"]);
     expect(next.currentIndex).toBe(2);
+  });
+});
+
+describe("queue enqueueMany", () => {
+  it("appends videos in order", () => {
+    const state = queueWith(["a", "b"], 1);
+    const next = enqueueMany(state, [video("c"), video("d")]);
+    expect(next.items.map((item) => item.id)).toEqual(["a", "b", "c", "d"]);
+    expect(next.currentIndex).toBe(1);
+  });
+
+  it("skips videos already in the queue", () => {
+    const state = queueWith(["a", "b"], 0);
+    const next = enqueueMany(state, [video("a"), video("c"), video("b")]);
+    expect(next.items.map((item) => item.id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("returns the same state when nothing new is added", () => {
+    const state = queueWith(["a"], 0);
+    expect(enqueueMany(state, [video("a")])).toBe(state);
+  });
+});
+
+describe("queue insertNext", () => {
+  it("inserts immediately after the current video", () => {
+    const state = queueWith(["a", "b", "c"], 1);
+    const next = insertNext(state, video("d"));
+    expect(next.items.map((item) => item.id)).toEqual(["a", "b", "d", "c"]);
+    expect(next.currentIndex).toBe(1);
+  });
+
+  it("appends when nothing is playing", () => {
+    const state = queueWith(["a", "b"], -1);
+    const next = insertNext(state, video("c"));
+    expect(next.items.map((item) => item.id)).toEqual(["a", "b", "c"]);
+    expect(next.currentIndex).toBe(-1);
+  });
+
+  it("does not duplicate an existing video", () => {
+    const state = queueWith(["a", "b"], 0);
+    expect(insertNext(state, video("a"))).toBe(state);
+  });
+});
+
+describe("queue autoplayQueue", () => {
+  it("appends related videos and plays the first one after the queue ends", () => {
+    const state = queueWith(["a", "b"], -1);
+    const next = autoplayQueue(state, [video("r1"), video("r2")]);
+    expect(next.items.map((item) => item.id)).toEqual(["a", "b", "r1", "r2"]);
+    expect(next.currentIndex).toBe(2);
+    expect(currentVideo(next)?.id).toBe("r1");
+  });
+
+  it("does nothing while a video is playing", () => {
+    const state = queueWith(["a", "b"], 1);
+    expect(autoplayQueue(state, [video("r1")])).toBe(state);
+  });
+
+  it("does nothing when there are no new videos", () => {
+    const state = queueWith(["a"], -1);
+    expect(autoplayQueue(state, [video("a")])).toBe(state);
+  });
+
+  it("does nothing with an empty related list", () => {
+    const state = queueWith(["a"], -1);
+    expect(autoplayQueue(state, [])).toBe(state);
   });
 });

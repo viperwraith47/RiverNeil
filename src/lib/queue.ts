@@ -21,6 +21,34 @@ export function enqueue(state: QueueState, video: Video): QueueState {
   return { ...state, items: [...state.items, video] };
 }
 
+export function enqueueMany(state: QueueState, videos: Video[]): QueueState {
+  const fresh = videos.filter(
+    (video) => !state.items.some((item) => item.id === video.id),
+  );
+  if (fresh.length === 0) return state;
+  return { ...state, items: [...state.items, ...fresh] };
+}
+
+export function insertNext(state: QueueState, video: Video): QueueState {
+  if (state.items.some((item) => item.id === video.id)) return state;
+  const position =
+    state.currentIndex >= 0 ? state.currentIndex + 1 : state.items.length;
+  const items = [...state.items];
+  items.splice(position, 0, video);
+  const currentIndex =
+    state.currentIndex >= 0 && state.currentIndex >= position
+      ? state.currentIndex + 1
+      : state.currentIndex;
+  return { items, currentIndex };
+}
+
+export function autoplayQueue(state: QueueState, videos: Video[]): QueueState {
+  if (state.currentIndex !== -1 || videos.length === 0) return state;
+  const next = enqueueMany(state, videos);
+  if (next.items.length === state.items.length) return state;
+  return { ...next, currentIndex: state.items.length };
+}
+
 export function moveForward(state: QueueState, repeat: QueueMode): QueueState {
   const { items, currentIndex } = state;
   if (items.length === 0) return state;
