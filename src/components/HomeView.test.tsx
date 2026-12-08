@@ -26,11 +26,21 @@ function renderHome(overrides: {
   rows?: BrowseRow[];
   loading?: boolean;
   errors?: Record<string, string>;
+  recentVideos?: Video[];
+  recentLoading?: boolean;
+  followedVideos?: Video[];
+  followedLoading?: boolean;
+  followedError?: string | null;
 }) {
   const props = {
     rows: BROWSE_CATEGORIES.map((category) => rowFor(category.slug)),
     loading: false,
     errors: {},
+    recentVideos: [],
+    recentLoading: false,
+    followedVideos: [],
+    followedLoading: false,
+    followedError: null,
     ...overrides,
   };
   return render(
@@ -75,5 +85,21 @@ describe("HomeView", () => {
     expect(screen.getByText("Browse failed.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(baseProps.onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders followed-artists row when follows exist", () => {
+    renderHome({ followedVideos: [video("f1")] });
+    expect(screen.getByTestId("followed-artists-row")).toBeInTheDocument();
+    expect(
+      screen.getByText("New from artists you follow"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Video f1")).toBeInTheDocument();
+  });
+
+  it("hides the row when none are followed", () => {
+    renderHome({});
+    expect(
+      screen.queryByTestId("followed-artists-row"),
+    ).not.toBeInTheDocument();
   });
 });
