@@ -4,6 +4,14 @@ export interface Video {
   channel: string;
   thumbnail: string;
   duration?: number;
+  channelId?: string;
+}
+
+export interface Channel {
+  id: string;
+  title: string;
+  thumbnail: string;
+  description?: string;
 }
 
 interface YouTubeSearchResponse {
@@ -12,6 +20,7 @@ interface YouTubeSearchResponse {
     snippet?: {
       title?: string;
       channelTitle?: string;
+      channelId?: string;
       thumbnails?: {
         medium?: { url?: string };
         default?: { url?: string };
@@ -26,6 +35,7 @@ interface YouTubeVideoResponse {
     snippet?: {
       title?: string;
       channelTitle?: string;
+      channelId?: string;
       thumbnails?: {
         medium?: { url?: string };
         default?: { url?: string };
@@ -35,16 +45,68 @@ interface YouTubeVideoResponse {
   }>;
 }
 
+interface YouTubeChannelResponse {
+  items?: Array<{
+    id?: string | { channelId?: string };
+    snippet?: {
+      title?: string;
+      description?: string;
+      thumbnails?: {
+        medium?: { url?: string };
+        default?: { url?: string };
+      };
+    };
+  }>;
+}
+
 export function buildUpstreamUrl(
   query: string,
+  maxResults: number,
+  apiKey?: string,
+  type = "video",
+): URL {
+  const url = new URL("https://www.googleapis.com/youtube/v3/search");
+  url.searchParams.set("part", "snippet");
+  url.searchParams.set("type", type);
+  url.searchParams.set("q", query);
+  url.searchParams.set("maxResults", String(maxResults));
+  if (apiKey) url.searchParams.set("key", apiKey);
+  return url;
+}
+
+export function buildRelatedUrl(
+  videoId: string,
   maxResults: number,
   apiKey?: string,
 ): URL {
   const url = new URL("https://www.googleapis.com/youtube/v3/search");
   url.searchParams.set("part", "snippet");
   url.searchParams.set("type", "video");
-  url.searchParams.set("q", query);
+  url.searchParams.set("relatedToVideoId", videoId);
   url.searchParams.set("maxResults", String(maxResults));
+  if (apiKey) url.searchParams.set("key", apiKey);
+  return url;
+}
+
+export function buildChannelVideosUrl(
+  channelId: string,
+  maxResults: number,
+  apiKey?: string,
+): URL {
+  const url = new URL("https://www.googleapis.com/youtube/v3/search");
+  url.searchParams.set("part", "snippet");
+  url.searchParams.set("type", "video");
+  url.searchParams.set("channelId", channelId);
+  url.searchParams.set("order", "date");
+  url.searchParams.set("maxResults", String(maxResults));
+  if (apiKey) url.searchParams.set("key", apiKey);
+  return url;
+}
+
+export function buildChannelInfoUrl(channelId: string, apiKey?: string): URL {
+  const url = new URL("https://www.googleapis.com/youtube/v3/channels");
+  url.searchParams.set("part", "snippet");
+  url.searchParams.set("id", channelId);
   if (apiKey) url.searchParams.set("key", apiKey);
   return url;
 }
@@ -71,31 +133,57 @@ export function parseIsoDuration(duration?: string): number | undefined {
 
 export function mapSearchItems(data: YouTubeSearchResponse): Video[] {
   return (data.items ?? [])
-    .map((item) => ({
-      id: item.id?.videoId ?? "",
-      title: item.snippet?.title ?? "Untitled",
-      channel: item.snippet?.channelTitle ?? "",
-      thumbnail:
-        item.snippet?.thumbnails?.medium?.url ??
-        item.snippet?.thumbnails?.default?.url ??
-        "",
-    }))
+    .map((item) => {
+      const video: Video = {
+        id: item.id?.videoId ?? "",
+        title: item.snippet?.title ?? "Untitled",
+        channel: item.snippet?.channelTitle ?? "",
+        thumbnail:
+          item.snippet?.thumbnails?.medium?.url ??
+          item.snippet?.thumbnails?.default?.url ??
+          "",
+      };
+      if (item.snippet?.channelId) video.channelId = item.snippet.channelId;
+      return video;
+    })
     .filter((video) => video.id !== "");
 }
 
 export function mapPopularItems(data: YouTubeVideoResponse): Video[] {
   return (data.items ?? [])
-    .map((item) => ({
-      id: item.id ?? "",
-      title: item.snippet?.title ?? "Untitled",
-      channel: item.snippet?.channelTitle ?? "",
-      thumbnail:
-        item.snippet?.thumbnails?.medium?.url ??
-        item.snippet?.thumbnails?.default?.url ??
-        "",
-      duration: parseIsoDuration(item.contentDetails?.duration),
-    }))
+    .map((item) => {
+      const video: Video = {
+        id: item.id ?? "",
+        title: item.snippet?.title ?? "Untitled",
+        channel: item.snippet?.channelTitle ?? "",
+        thumbnail:
+          item.snippet?.thumbnails?.medium?.url ??
+          item.snippet?.thumbnails?.default?.url ??
+          "",
+        duration: parseIsoDuration(item.contentDetails?.duration),
+      };
+      if (item.snippet?.channelId) video.channelId = item.snippet.channelId;
+      return video;
+    })
     .filter((video) => video.id !== "");
+}
+
+export function mapChannelItems(data: YouTubeChannelResponse): Channel[] {
+  return (data.items ?? [])
+    .map((item) => {
+      const id =
+        typeof item.id === "string" ? item.id : (item.id?.channelId ?? "");
+      return {
+        id,
+        title: item.snippet?.title ?? "Untitled channel",
+        thumbnail:
+          item.snippet?.thumbnails?.medium?.url ??
+          item.snippet?.thumbnails?.default?.url ??
+          "",
+        description: item.snippet?.description,
+      };
+    })
+    .filter((channel) => channel.id !== "");
 }
 
 export function extractUpstreamError(data: unknown, status: number): string {

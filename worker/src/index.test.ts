@@ -15,6 +15,7 @@ const UPSTREAM_ITEM = {
   snippet: {
     title: "Lo-fi Beats",
     channelTitle: "Lofi Girl",
+    channelId: "UCexample",
     thumbnails: {
       medium: { url: "https://i.ytimg.com/vi/abc123/mqdefault.jpg" },
     },
@@ -26,6 +27,7 @@ const UPSTREAM_POPULAR_ITEM = {
   snippet: {
     title: "Trending Track",
     channelTitle: "Trending Artist",
+    channelId: "UCtrending",
     thumbnails: {
       medium: { url: "https://i.ytimg.com/vi/trend1/mqdefault.jpg" },
     },
@@ -84,6 +86,7 @@ describe("worker /api/discover", () => {
           channel: "Trending Artist",
           thumbnail: "https://i.ytimg.com/vi/trend1/mqdefault.jpg",
           duration: 225,
+          channelId: "UCtrending",
         },
       ],
     });
@@ -179,6 +182,7 @@ describe("worker /api/search", () => {
           title: "Lo-fi Beats",
           channel: "Lofi Girl",
           thumbnail: "https://i.ytimg.com/vi/abc123/mqdefault.jpg",
+          channelId: "UCexample",
         },
       ],
     });
