@@ -109,7 +109,11 @@ export async function fetchBrowse(category: string): Promise<BrowseRow> {
   if (isDemoMode) return browseDemoCatalog(category);
   const url = new URL(BROWSE_ENDPOINT, window.location.origin);
   url.searchParams.set("category", category);
-  return getJson<BrowseRow>(url, "Browse");
+  const data = await getJson<{ category: string; items?: Video[] }>(
+    url,
+    "Browse",
+  );
+  return { category: data.category, title: category, videos: data.items ?? [] };
 }
 
 export async function fetchChannel(
@@ -122,11 +126,15 @@ export async function fetchChannel(
   return getJson<{ channel: Channel; items: Video[] }>(url, "Channel");
 }
 
-export async function fetchRelated(videoId: string): Promise<Video[]> {
+export async function fetchRelated(
+  videoId: string,
+  fallbackQuery?: string,
+): Promise<Video[]> {
   if (isDemoMode) return relatedDemoCatalog(videoId);
   const url = new URL(RELATED_ENDPOINT, window.location.origin);
   url.searchParams.set("videoId", videoId);
   url.searchParams.set("maxResults", "12");
+  if (fallbackQuery) url.searchParams.set("q", fallbackQuery);
   const data = await getJson<{ items?: Video[] }>(url, "Related");
   return data.items ?? [];
 }
