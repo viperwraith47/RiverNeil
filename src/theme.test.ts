@@ -20,18 +20,18 @@ function contrastRatio(a: string, b: string): number {
 }
 
 describe("theme", () => {
-  it("defines the Spotify dark palette", () => {
-    expect(theme.palette.background.default).toBe("#121212");
-    expect(theme.palette.surface).toBe("#181818");
-    expect(theme.palette.elevated).toBe("#282828");
-    expect(theme.palette.brandDark).toBe("#191414");
-    expect(theme.palette.text.primary).toBe("#ffffff");
-    expect(theme.palette.text.secondary).toBe("#b3b3b3");
-    expect(theme.palette.divider).toBe("rgba(255, 255, 255, 0.1)");
+  it("defines the charcoal/bronze palette", () => {
+    expect(theme.palette.background.default).toBe("#11100E");
+    expect(theme.palette.surface).toBe("#161513");
+    expect(theme.palette.elevated).toBe("#262421");
+    expect(theme.palette.brandDark).toBe("#12110F");
+    expect(theme.palette.text.primary).toBe("#EFE9DE");
+    expect(theme.palette.text.secondary).toBe("#AAA398");
+    expect(theme.palette.divider).toBe("rgba(239, 233, 222, 0.09)");
   });
 
-  it("primary green is #1db954", () => {
-    expect(theme.palette.primary.main.toLowerCase()).toBe("#1db954");
+  it("primary accent is RiverNeil bronze", () => {
+    expect(theme.palette.primary.main.toLowerCase()).toBe("#e09a3e");
   });
 
   it("surface colors differ from background", () => {
@@ -42,6 +42,14 @@ describe("theme", () => {
   it("sets a readable text color on dark background", () => {
     const ratio = contrastRatio(
       theme.palette.text.primary,
+      theme.palette.background.default,
+    );
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("keeps secondary text readable on dark background", () => {
+    const ratio = contrastRatio(
+      theme.palette.text.secondary,
       theme.palette.background.default,
     );
     expect(ratio).toBeGreaterThanOrEqual(4.5);
@@ -69,6 +77,6 @@ describe("theme", () => {
       false,
     );
     const tooltip = theme.components?.MuiTooltip?.styleOverrides?.tooltip;
-    expect(tooltip).toHaveProperty("backgroundColor", "#282828");
+    expect(tooltip).toHaveProperty("backgroundColor", "#262421");
   });
 });

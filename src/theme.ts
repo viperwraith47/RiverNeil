@@ -17,23 +17,33 @@ export const theme = createTheme({
   palette: {
     mode: "dark",
     background: {
-      default: "#121212",
-      paper: "#181818",
+      default: "#11100E",
+      paper: "#1C1A18",
     },
-    surface: "#181818",
-    elevated: "#282828",
-    brandDark: "#191414",
+    surface: "#161513",
+    elevated: "#262421",
+    brandDark: "#12110F",
     primary: {
-      main: "#1db954",
+      main: "#E09A3E",
+      dark: "#C07F2A",
+      light: "#EDB15F",
     },
     error: {
-      main: "#e91429",
+      main: "#E0675E",
     },
     text: {
-      primary: "#ffffff",
-      secondary: "#b3b3b3",
+      primary: "#EFE9DE",
+      secondary: "#AAA398",
+      disabled: "#8A847A",
     },
-    divider: "rgba(255, 255, 255, 0.1)",
+    divider: "rgba(239, 233, 222, 0.09)",
+    action: {
+      hover: "rgba(239, 233, 222, 0.06)",
+      selected: "rgba(224, 154, 62, 0.14)",
+      focus: "rgba(239, 233, 222, 0.08)",
+      disabled: "rgba(239, 233, 222, 0.3)",
+      disabledBackground: "rgba(239, 233, 222, 0.06)",
+    },
   },
   typography: {
     fontFamily: [
@@ -44,6 +54,12 @@ export const theme = createTheme({
       "Arial",
       "sans-serif",
     ].join(","),
+    h4: {
+      fontWeight: 800,
+      fontSize: "1.75rem",
+      lineHeight: 1.2,
+      letterSpacing: "-0.02em",
+    },
     h5: {
       fontWeight: 700,
       fontSize: "1.25rem",
@@ -54,6 +70,10 @@ export const theme = createTheme({
       fontSize: "1.125rem",
       lineHeight: 1.4,
     },
+    body1: {
+      fontSize: "0.9375rem",
+      lineHeight: 1.5,
+    },
     body2: {
       fontSize: "0.875rem",
       lineHeight: 1.43,
@@ -61,25 +81,49 @@ export const theme = createTheme({
     caption: {
       fontSize: "0.75rem",
       fontWeight: 400,
-      color: "#b3b3b3",
+      color: "#AAA398",
+    },
+    overline: {
+      fontSize: "0.6875rem",
+      fontWeight: 600,
+      letterSpacing: "0.08em",
+      color: "#8A847A",
     },
   },
   shape: {
-    borderRadius: 8,
+    borderRadius: 10,
   },
   components: {
+    MuiCssBaseline: {
+      styleOverrides: {
+        body: {
+          backgroundColor: "#11100E",
+        },
+      },
+    },
     MuiButton: {
       styleOverrides: {
         root: {
           borderRadius: 9999,
           textTransform: "none",
+          fontWeight: 600,
+          transition:
+            "background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1)",
         },
       },
     },
     MuiIconButton: {
       styleOverrides: {
+        root: {
+          borderRadius: 10,
+          transition:
+            "background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1), transform 120ms cubic-bezier(0.22, 1, 0.36, 1)",
+          "&:active": {
+            transform: "scale(0.93)",
+          },
+        },
         sizeSmall: {
-          borderRadius: 4,
+          borderRadius: 6,
         },
       },
     },
@@ -100,41 +144,60 @@ export const theme = createTheme({
     MuiSlider: {
       styleOverrides: {
         root: {
-          color: "#ffffff",
+          color: "#E09A3E",
           "& .MuiSlider-thumb": {
             width: 12,
             height: 12,
+            backgroundColor: "#EFE9DE",
+            border: "2px solid #E09A3E",
+            "&:hover, &.Mui-focusVisible": {
+              boxShadow: "0 0 0 6px rgba(224, 154, 62, 0.18)",
+            },
           },
         },
         rail: {
-          opacity: 0.3,
-          backgroundColor: "#b3b3b3",
+          opacity: 1,
+          backgroundColor: "rgba(239, 233, 222, 0.16)",
+        },
+        track: {
+          backgroundColor: "#E09A3E",
         },
       },
     },
     MuiCard: {
       defaultProps: {
-        elevation: 1,
+        elevation: 0,
       },
       styleOverrides: {
         root: ({ theme }) => ({
           backgroundColor: theme.palette.surface,
-          transition: "box-shadow 200ms cubic-bezier(0.4, 0, 0.2, 1)",
+          border: "1px solid rgba(239, 233, 222, 0.06)",
+          transition:
+            "transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms cubic-bezier(0.22, 1, 0.36, 1)",
           "&:hover": {
-            boxShadow: theme.shadows[4],
+            borderColor: "rgba(239, 233, 222, 0.14)",
+            boxShadow: "0 8px 24px rgba(0, 0, 0, 0.35)",
           },
         }),
+      },
+    },
+    MuiPaper: {
+      styleOverrides: {
+        root: {
+          backgroundColor: "#1C1A18",
+          backgroundImage: "none",
+        },
       },
     },
     MuiListItemButton: {
       styleOverrides: {
         root: {
-          borderRadius: 8,
+          borderRadius: 10,
           "&.Mui-selected": {
-            backgroundColor: "rgba(29, 185, 84, 0.15)",
-            color: "#1db954",
+            backgroundColor: "rgba(224, 154, 62, 0.14)",
+            color: "#E09A3E",
             "&:hover": {
-              backgroundColor: "rgba(29, 185, 84, 0.22)",
+              backgroundColor: "rgba(224, 154, 62, 0.22)",
             },
           },
         },
@@ -143,9 +206,24 @@ export const theme = createTheme({
     MuiDrawer: {
       styleOverrides: {
         paper: {
-          backgroundColor: "transparent",
-          backgroundImage: "none",
           borderRight: "none",
+        },
+      },
+    },
+    MuiMenu: {
+      styleOverrides: {
+        paper: {
+          backgroundColor: "#262421",
+          borderRadius: 10,
+          boxShadow: "0 12px 32px rgba(0, 0, 0, 0.5)",
+        },
+      },
+    },
+    MuiDialog: {
+      styleOverrides: {
+        paper: {
+          borderRadius: 16,
+          backgroundImage: "none",
         },
       },
     },
@@ -155,10 +233,56 @@ export const theme = createTheme({
       },
       styleOverrides: {
         tooltip: {
-          backgroundColor: "#282828",
-          borderRadius: 4,
+          backgroundColor: "#262421",
+          borderRadius: 6,
           fontSize: "0.75rem",
           padding: "6px 10px",
+          boxShadow: "0 8px 20px rgba(0, 0, 0, 0.4)",
+        },
+      },
+    },
+    MuiSkeleton: {
+      styleOverrides: {
+        root: {
+          backgroundColor: "rgba(239, 233, 222, 0.08)",
+        },
+      },
+    },
+    MuiTabs: {
+      styleOverrides: {
+        indicator: {
+          backgroundColor: "#E09A3E",
+          height: 3,
+          borderRadius: 2,
+        },
+      },
+    },
+    MuiToggleButton: {
+      styleOverrides: {
+        root: {
+          borderRadius: 10,
+          textTransform: "none",
+          fontWeight: 600,
+          "&.Mui-selected": {
+            backgroundColor: "rgba(224, 154, 62, 0.14)",
+            color: "#E09A3E",
+            "&:hover": {
+              backgroundColor: "rgba(224, 154, 62, 0.22)",
+            },
+          },
+        },
+      },
+    },
+    MuiSwitch: {
+      styleOverrides: {
+        switchBase: {
+          "&.Mui-checked": {
+            color: "#E09A3E",
+            "& + .MuiSwitch-track": {
+              backgroundColor: "#E09A3E",
+              opacity: 0.4,
+            },
+          },
         },
       },
     },

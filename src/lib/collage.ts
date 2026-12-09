@@ -13,7 +13,7 @@ export interface CollageOptions {
 const DEFAULT_SIZE = 300;
 const GRID = 3;
 const MAX_ITEMS = GRID * GRID;
-const FALLBACK_COLOR = "#181818";
+const FALLBACK_COLOR = "#1C1A18";
 
 const cache = new Map<string, Promise<string>>();
 
@@ -33,11 +33,11 @@ function drawPlaceholder(
 ): void {
   context.fillStyle = FALLBACK_COLOR;
   context.fillRect(0, 0, size, size);
-  context.fillStyle = "#1db954";
+  context.fillStyle = "#E09A3E";
   context.beginPath();
   context.arc(size / 2, size / 2, size * 0.16, 0, Math.PI * 2);
   context.fill();
-  context.fillStyle = "#121212";
+  context.fillStyle = "#11100E";
   context.beginPath();
   context.arc(size / 2, size / 2, size * 0.08, 0, Math.PI * 2);
   context.fill();
@@ -131,7 +131,7 @@ async function renderCollage(
     if (image) {
       drawCoverFit(context, image, x, y, cell);
     } else {
-      context.fillStyle = "#282828";
+      context.fillStyle = "#262421";
       context.fillRect(x, y, cell, cell);
     }
   });
