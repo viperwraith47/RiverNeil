@@ -23,7 +23,10 @@ export function VideoGrid({
     <Box
       sx={{
         display: "grid",
-        gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))",
+        gridTemplateColumns: {
+          xs: "repeat(auto-fill, minmax(200px, 1fr))",
+          sm: "repeat(auto-fill, minmax(210px, 1fr))",
+        },
         gap: 2,
       }}
     >

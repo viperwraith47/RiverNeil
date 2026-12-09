@@ -2,7 +2,7 @@ import { useState } from "react";
 import {
   AppBar,
   Avatar,
-  Button,
+  Box,
   IconButton,
   Menu,
   MenuItem,
@@ -14,7 +14,6 @@ import { useTheme } from "@mui/material/styles";
 import {
   ArrowBack,
   ArrowForward,
-  Login,
   Menu as MenuIcon,
 } from "@mui/icons-material";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -24,7 +23,6 @@ import { SearchBar } from "./SearchBar";
 interface TopBarProps {
   userEmail?: string | null;
   onSignOut: () => void;
-  onOpenAuth: () => void;
   onSearch: (query: string) => void;
   onSelectArtist: (channel: Channel) => void;
   initialQuery: string;
@@ -34,7 +32,6 @@ interface TopBarProps {
 export function TopBar({
   userEmail,
   onSignOut,
-  onOpenAuth,
   onSearch,
   onSelectArtist,
   initialQuery,
@@ -64,7 +61,7 @@ export function TopBar({
       color="transparent"
       sx={{ borderBottom: 1, borderColor: "divider" }}
     >
-      <Toolbar sx={{ gap: 1 }}>
+      <Toolbar sx={{ gap: 1, px: { xs: 1.5, sm: 2 } }}>
         {isMobile && (
           <IconButton
             edge="start"
@@ -86,7 +83,8 @@ export function TopBar({
           initialQuery={initialQuery}
           onFocus={handleFocus}
         />
-        {userEmail ? (
+        <Box sx={{ width: 88, flexShrink: 0, display: { xs: "none", sm: "block" } }} />
+        {userEmail && (
           <>
             <Tooltip title={userEmail}>
               <IconButton
@@ -98,8 +96,9 @@ export function TopBar({
                     width: 32,
                     height: 32,
                     bgcolor: "primary.main",
-                    color: "black",
+                    color: "background.default",
                     fontSize: 14,
+                    fontWeight: 700,
                   }}
                 >
                   {initial}
@@ -116,10 +115,6 @@ export function TopBar({
               <MenuItem onClick={handleSignOut}>Sign out</MenuItem>
             </Menu>
           </>
-        ) : (
-          <Button color="inherit" startIcon={<Login />} onClick={onOpenAuth}>
-            Log in
-          </Button>
         )}
       </Toolbar>
     </AppBar>

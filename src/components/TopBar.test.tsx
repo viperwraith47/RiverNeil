@@ -47,4 +47,9 @@ describe("TopBar", () => {
     await user.click(screen.getByText("Sign out"));
     expect(onSignOut).toHaveBeenCalledOnce();
   });
+
+  it("does not render a login button when signed out", () => {
+    renderTopBar();
+    expect(screen.queryByRole("button", { name: "Log in" })).toBeNull();
+  });
 });

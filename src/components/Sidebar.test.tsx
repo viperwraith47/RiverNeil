@@ -58,4 +58,24 @@ describe("Sidebar", () => {
     await user.click(screen.getByRole("button", { name: "Create" }));
     expect(onCreate).toHaveBeenCalledWith("Road Trip");
   });
+
+  it("toggles the collapsed state via the minimize button", async () => {
+    const user = userEvent.setup();
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: true,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }));
+    renderSidebar();
+    const minimize = screen.getByRole("button", { name: "Minimize sidebar" });
+    await user.click(minimize);
+    expect(
+      screen.getByRole("button", { name: "Expand sidebar" }),
+    ).toBeInTheDocument();
+  });
 });

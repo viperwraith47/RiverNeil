@@ -243,6 +243,14 @@ export function PlaylistDetail({
               startIcon={<PlayArrowRounded />}
               disabled={playlist.items.length === 0}
               onClick={() => onPlay(playlist.items)}
+              sx={{
+                bgcolor: "text.primary",
+                color: "background.default",
+                "&:hover": {
+                  bgcolor: "text.primary",
+                  color: "background.default",
+                },
+              }}
             >
               Play
             </Button>
@@ -338,7 +346,17 @@ export function PlaylistDetail({
           onSaveToPlaylist={onSaveToPlaylist}
         />
       ) : (
-        <Box sx={{ textAlign: "center", py: 8 }}>
+        <Box
+          sx={{
+            textAlign: "center",
+            py: 8,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 1,
+          }}
+        >
+          <MusicNote sx={{ fontSize: 40, color: "text.disabled" }} />
           <Typography variant="body2" color="text.secondary">
             This playlist is empty {isOwner ? "— add some songs." : "."}
           </Typography>

@@ -5,6 +5,7 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import PlaylistPlayRounded from "@mui/icons-material/PlaylistPlayRounded";
 import QueueMusicRounded from "@mui/icons-material/QueueMusicRounded";
+import { useLocalStorage } from "../hooks/useLocalStorage";
 import type { Video } from "../lib/types";
 
 interface UpNextStripProps {
@@ -18,15 +19,17 @@ export function UpNextStrip({
   onPlayNext,
   onAddToQueue,
 }: UpNextStripProps) {
+  const [sidebarCollapsed] = useLocalStorage<boolean>("sidebar-collapsed", false);
+  const stripLeft = { sm: sidebarCollapsed ? 92 : 252 };
   if (videos.length === 0) return null;
 
   return (
     <Box
       sx={{
         position: "fixed",
-        bottom: 88,
-        left: { sm: 240 },
-        right: 0,
+        bottom: { sm: 116 },
+        left: stripLeft,
+        right: { sm: 16 },
         display: { xs: "none", md: "flex" },
         alignItems: "center",
         gap: 1.5,
@@ -54,7 +57,13 @@ export function UpNextStrip({
             alignItems: "center",
             gap: 0.75,
             flexShrink: 0,
+            borderRadius: 2,
             maxWidth: 220,
+            transition:
+              "background-color 150ms cubic-bezier(0.22, 1, 0.36, 1)",
+            "&:hover": {
+              bgcolor: "action.hover",
+            },
           }}
         >
           <Avatar

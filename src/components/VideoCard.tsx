@@ -44,6 +44,7 @@ export function VideoCard({
   const isTouch = useMediaQuery("(hover: none)");
   const showPlayControl = isTouch || hovered;
   const navigate = useNavigate();
+  const mediaScale = hovered && !isTouch ? 1.03 : 1;
 
   const channelLabel = (
     <Typography
@@ -66,11 +67,8 @@ export function VideoCard({
       onBlurCapture={() => setHovered(false)}
       sx={{
         position: "relative",
-        transition:
-          "box-shadow 200ms cubic-bezier(0.4, 0, 0.2, 1), transform 150ms ease",
-        "&:hover": {
-          transform: "translateY(-2px)",
-        },
+        overflow: "hidden",
+        borderRadius: "14px",
       }}
     >
       <Box sx={{ position: "relative" }}>
@@ -83,6 +81,8 @@ export function VideoCard({
             aspectRatio: "16 / 9",
             objectFit: "cover",
             bgcolor: "action.hover",
+            transition: "transform 200ms cubic-bezier(0.22, 1, 0.36, 1)",
+            transform: `scale(${mediaScale})`,
           }}
         />
         <Box
@@ -104,11 +104,11 @@ export function VideoCard({
             sx={{
               width: 48,
               height: 48,
-              bgcolor: "primary.main",
-              color: "#000",
+              bgcolor: "#EFE9DE",
+              color: "#11100E",
               "&:hover": {
-                bgcolor: "primary.main",
-                filter: "brightness(0.92)",
+                bgcolor: "#EFE9DE",
+                filter: "brightness(0.94)",
               },
               "&:active": {
                 transform: "scale(0.94)",
@@ -129,7 +129,7 @@ export function VideoCard({
               height: 22,
               fontSize: 11,
               fontWeight: 600,
-              borderRadius: 0.5,
+              borderRadius: "6px",
               bgcolor: "rgba(0, 0, 0, 0.78)",
               color: "#fff",
             }}
@@ -176,14 +176,26 @@ export function VideoCard({
         ) : (
           channelLabel
         )}
-        <Stack direction="row" spacing={0.5} sx={{ mt: 0.5, ml: -0.5 }}>
+        <Stack
+          direction="row"
+          spacing={0.5}
+          sx={{
+            mt: 0.5,
+            ml: -0.5,
+            "& .MuiIconButton-root": {
+              borderRadius: "6px",
+              "&:hover": {
+                bgcolor: "action.hover",
+              },
+            },
+          }}
+        >
           {onToggleLike && (
             <HeartButton video={video} liked={liked} onToggle={onToggleLike} />
           )}
           <Tooltip title="Add to queue">
             <IconButton
               size="small"
-              color="secondary"
               aria-label="Add to queue"
               onClick={() => onAddToQueue(video)}
             >
@@ -193,7 +205,6 @@ export function VideoCard({
           <Tooltip title="Save to playlist">
             <IconButton
               size="small"
-              color="secondary"
               aria-label="Save to playlist"
               onClick={() => onSaveToPlaylist(video)}
             >

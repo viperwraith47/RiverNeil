@@ -122,6 +122,14 @@ export function LikedSongsView({
               variant="contained"
               startIcon={<PlayArrowRounded />}
               onClick={() => onPlay(videos)}
+              sx={{
+                bgcolor: "text.primary",
+                color: "background.default",
+                "&:hover": {
+                  bgcolor: "text.primary",
+                  color: "background.default",
+                },
+              }}
             >
               Play
             </Button>
@@ -138,7 +146,15 @@ export function LikedSongsView({
 
       <List dense>
         {videos.map((video, index) => (
-          <ListItem key={video.id} sx={{ gap: 1 }}>
+          <ListItem
+            key={video.id}
+            sx={{
+              gap: 1,
+              borderRadius: 1,
+              transition: "background-color 150ms cubic-bezier(0.22, 1, 0.36, 1)",
+              "&:hover": { bgcolor: "action.hover" },
+            }}
+          >
             <Typography
               variant="caption"
               color="text.secondary"

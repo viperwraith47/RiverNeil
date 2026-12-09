@@ -14,6 +14,7 @@ import Typography from "@mui/material/Typography";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
 import { useState } from "react";
+import { useArtworkColor, withAlpha } from "../hooks/useArtworkColor";
 import type { PlayerStatus } from "../hooks/useYoutubePlayer";
 import { formatDuration } from "../lib/format";
 import type { QueueMode, QueueState, Video } from "../lib/types";
@@ -90,6 +91,7 @@ export function NowPlayingDialog({
 }: NowPlayingDialogProps) {
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down("sm"));
+  const artworkColor = useArtworkColor(video?.thumbnail ?? null);
   const [tab, setTab] = useState(0);
 
   return (
@@ -103,11 +105,42 @@ export function NowPlayingDialog({
       <DialogContent
         sx={{
           bgcolor: "background.default",
+          backgroundImage: `radial-gradient(circle at 50% 0%, ${withAlpha(
+            artworkColor,
+            0.22,
+          )}, transparent 65%)`,
           px: { xs: 2, sm: 4 },
           py: { xs: 2, sm: 3 },
+          position: "relative",
+          overflow: "hidden",
         }}
       >
-        <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
+        {video && (
+          <Box
+            component="img"
+            src={video.thumbnail}
+            alt=""
+            aria-hidden="true"
+            sx={{
+              position: "absolute",
+              inset: -64,
+              width: "calc(100% + 128px)",
+              height: "calc(100% + 128px)",
+              objectFit: "cover",
+              filter: "blur(64px)",
+              opacity: 0.32,
+              zIndex: 0,
+            }}
+          />
+        )}
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "flex-end",
+            position: "relative",
+            zIndex: 1,
+          }}
+        >
           <IconButton onClick={onClose} aria-label="Close now playing">
             <Close />
           </IconButton>
@@ -119,6 +152,8 @@ export function NowPlayingDialog({
             flexDirection: { xs: "column", sm: "row" },
             gap: { xs: 3, sm: 5 },
             alignItems: "center",
+            position: "relative",
+            zIndex: 1,
           }}
         >
           <Box

@@ -134,6 +134,11 @@ export function ArtistPage({
           alignItems: { xs: "flex-start", sm: "center" },
           gap: 3,
           mb: 4,
+          p: { xs: 2.5, sm: 4 },
+          bgcolor: "surface",
+          border: "1px solid",
+          borderColor: "divider",
+          borderRadius: 3,
         }}
       >
         <Avatar
@@ -155,6 +160,14 @@ export function ArtistPage({
               startIcon={<PlayArrowRounded />}
               disabled={items.length === 0}
               onClick={() => onPlayAll(items)}
+              sx={{
+                bgcolor: "text.primary",
+                color: "background.default",
+                "&:hover": {
+                  bgcolor: "text.primary",
+                  color: "background.default",
+                },
+              }}
             >
               Play
             </Button>
@@ -192,7 +205,15 @@ export function ArtistPage({
           </Typography>
           <List dense>
             {topTracks.map((video, index) => (
-              <ListItem key={video.id} sx={{ gap: 1 }}>
+              <ListItem
+                key={video.id}
+                sx={{
+                  gap: 1,
+                  borderRadius: 1,
+                  transition: "background-color 150ms cubic-bezier(0.22, 1, 0.36, 1)",
+                  "&:hover": { bgcolor: "action.hover" },
+                }}
+              >
                 <Typography
                   variant="caption"
                   color="text.secondary"

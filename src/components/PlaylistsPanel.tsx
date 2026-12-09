@@ -1,6 +1,18 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Cloud, ListMusic, Play, Plus, Trash2 } from "lucide-react";
+import AddRounded from "@mui/icons-material/AddRounded";
+import CloudDoneRounded from "@mui/icons-material/CloudDoneRounded";
+import DeleteOutlineRounded from "@mui/icons-material/DeleteOutlineRounded";
+import LibraryMusicRounded from "@mui/icons-material/LibraryMusicRounded";
+import PlayArrowRounded from "@mui/icons-material/PlayArrowRounded";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Card from "@mui/material/Card";
+import Chip from "@mui/material/Chip";
+import IconButton from "@mui/material/IconButton";
+import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import type { Playlist, Video } from "../lib/types";
 
 interface PlaylistsPanelProps {
@@ -39,99 +51,199 @@ export function PlaylistsPanel({
   };
 
   return (
-    <div className="playlists">
-      <div className="playlists__header">
-        <h2 className="playlists__heading">Playlists</h2>
-        {cloudSynced && (
-          <span className="playlists__synced" title="Backed up to your account">
-            <Cloud size={14} /> Synced
-          </span>
-        )}
-        <form className="playlists__create" onSubmit={handleCreate}>
-          <input
-            className="input"
+    <Box>
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        spacing={1.5}
+        sx={{
+          mb: 2.5,
+          flexWrap: "wrap",
+          alignItems: { xs: "stretch", sm: "center" },
+          justifyContent: "space-between",
+        }}
+      >
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <Typography variant="h6">Playlists</Typography>
+          {cloudSynced && (
+            <Chip
+              icon={<CloudDoneRounded />}
+              label="Synced"
+              size="small"
+              variant="outlined"
+              color="primary"
+              title="Backed up to your account"
+            />
+          )}
+        </Stack>
+        <form onSubmit={handleCreate} style={{ display: "flex", gap: 8 }}>
+          <TextField
+            size="small"
+            placeholder="New playlist name"
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="New playlist name"
-            aria-label="New playlist name"
+            slotProps={{
+              htmlInput: { "aria-label": "New playlist name" },
+            }}
+            sx={{ minWidth: { xs: 0, sm: 200 } }}
           />
-          <button
+          <Button
             type="submit"
-            className="btn btn-primary"
+            variant="contained"
+            startIcon={<AddRounded />}
             disabled={!name.trim() || createPending}
           >
-            <Plus size={16} /> Create
-          </button>
+            Create
+          </Button>
         </form>
-      </div>
+      </Stack>
 
       {cloudError && (
-        <p className="playlists__error" role="alert">
-          Cloud sync error: {cloudError}
+        <Stack
+          direction="row"
+          spacing={1}
+          role="alert"
+          sx={{ mb: 2, alignItems: "center" }}
+        >
+          <Typography variant="body2" color="error">
+            Cloud sync error: {cloudError}
+          </Typography>
           {onRetrySync && (
-            <button
-              type="button"
-              className="btn btn-ghost"
+            <Button
+              size="small"
+              variant="outlined"
               onClick={onRetrySync}
-              style={{ marginLeft: 8 }}
             >
               Retry
-            </button>
+            </Button>
           )}
-        </p>
+        </Stack>
       )}
 
       {playlists.length === 0 ? (
-        <div className="state">
-          <ListMusic size={28} />
-          <p>
+        <Box
+          sx={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 1.5,
+            py: 8,
+            textAlign: "center",
+          }}
+        >
+          <LibraryMusicRounded
+            sx={{ fontSize: 36, color: "text.disabled" }}
+          />
+          <Typography variant="body2" color="text.secondary">
             No playlists yet — save a track from search to build your first one.
-          </p>
-        </div>
+          </Typography>
+        </Box>
       ) : (
-        <div className="playlists__grid">
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))",
+            gap: 2,
+          }}
+        >
           {playlists.map((playlist) => (
-            <div key={playlist.id} className="playlist-card glass">
-              <div className="playlist-card__covers">
+            <Card
+              key={playlist.id}
+              sx={{
+                borderRadius: 2,
+                overflow: "hidden",
+                display: "flex",
+                flexDirection: "column",
+              }}
+            >
+              <Box
+                sx={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(3, 1fr)",
+                  gap: "2px",
+                  height: 120,
+                  bgcolor: "elevated",
+                }}
+              >
                 {playlist.items.slice(0, 3).map((video) => (
-                  <img key={video.id} src={video.thumbnail} alt="" />
+                  <Box
+                    key={video.id}
+                    component="img"
+                    src={video.thumbnail}
+                    alt=""
+                    sx={{
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "cover",
+                    }}
+                  />
                 ))}
                 {playlist.items.length === 0 && (
-                  <span className="playlist-card__empty">&nbsp;</span>
+                  <Box
+                    sx={{
+                      gridColumn: "1 / -1",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      color: "text.disabled",
+                    }}
+                  >
+                    <LibraryMusicRounded />
+                  </Box>
                 )}
-              </div>
-              <div className="playlist-card__body">
-                <p className="playlist-card__name" title={playlist.name}>
+              </Box>
+              <Box
+                sx={{
+                  p: 2,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 0.5,
+                  flex: 1,
+                }}
+              >
+                <Typography
+                  variant="body2"
+                  sx={{ fontWeight: 600 }}
+                  noWrap
+                  title={playlist.name}
+                >
                   {playlist.name}
-                </p>
-                <p className="playlist-card__count">
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
                   {playlist.items.length}{" "}
                   {playlist.items.length === 1 ? "track" : "tracks"}
-                </p>
-                <div className="playlist-card__actions">
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    onClick={() => onPlay(playlist.items)}
+                </Typography>
+                <Stack
+                  direction="row"
+                  sx={{
+                    mt: "auto",
+                    pt: 1,
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                  }}
+                >
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<PlayArrowRounded />}
                     disabled={playlist.items.length === 0}
+                    onClick={() => onPlay(playlist.items)}
                   >
-                    <Play size={16} fill="currentColor" /> Play
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    onClick={() => onDelete(playlist.id)}
+                    Play
+                  </Button>
+                  <IconButton
+                    size="small"
                     aria-label={`Delete playlist ${playlist.name}`}
                     title="Delete playlist"
+                    onClick={() => onDelete(playlist.id)}
                   >
-                    <Trash2 size={16} />
-                  </button>
-                </div>
-              </div>
-            </div>
+                    <DeleteOutlineRounded fontSize="small" />
+                  </IconButton>
+                </Stack>
+              </Box>
+            </Card>
           ))}
-        </div>
+        </Box>
       )}
-    </div>
+    </Box>
   );
 }

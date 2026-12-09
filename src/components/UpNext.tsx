@@ -58,7 +58,18 @@ export function UpNext({
   return (
     <List dense sx={{ py: 0 }}>
       {videos.map((video) => (
-        <ListItem key={video.id} sx={{ px: 1 }}>
+        <ListItem
+          key={video.id}
+          sx={{
+            px: 1,
+            borderRadius: 1.5,
+            transition:
+              "background-color 150ms cubic-bezier(0.22, 1, 0.36, 1)",
+            "&:hover": {
+              bgcolor: "action.hover",
+            },
+          }}
+        >
           <ListItemAvatar>
             <Avatar
               src={video.thumbnail}

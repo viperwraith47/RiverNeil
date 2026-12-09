@@ -67,9 +67,12 @@ export function TransportControls({
         sx={{
           width: 44,
           height: 44,
-          bgcolor: "primary.main",
-          color: "#000",
-          "&:hover": { bgcolor: "primary.dark" },
+          bgcolor: "text.primary",
+          color: "background.default",
+          "&:hover": {
+            bgcolor: "text.primary",
+            filter: "brightness(0.94)",
+          },
           "&.Mui-disabled": {
             bgcolor: "action.disabledBackground",
             color: "text.disabled",

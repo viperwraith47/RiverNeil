@@ -84,6 +84,17 @@ function SortableQueueItem({
       ref={setNodeRef}
       style={style}
       disablePadding
+      sx={{
+        bgcolor: isCurrent ? "action.selected" : "transparent",
+        borderLeft: isCurrent ? 2 : 0,
+        borderColor: "primary.main",
+        pr: isCurrent ? 15 : 1,
+        transition:
+          "background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1)",
+        "&:hover": {
+          bgcolor: isCurrent ? "action.selected" : "action.hover",
+        },
+      }}
       secondaryAction={
         <>
           {onToggleLike && (
@@ -145,7 +156,7 @@ function SortableQueueItem({
           <Typography
             variant="caption"
             color="primary"
-            sx={{ whiteSpace: "nowrap" }}
+            sx={{ whiteSpace: "nowrap", maxWidth: 88, overflow: "hidden", textOverflow: "ellipsis" }}
           >
             Now playing
           </Typography>

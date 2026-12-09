@@ -3,6 +3,8 @@ import { fetchBrowse } from "../api/youtube";
 import type { BrowseRow, Video } from "../lib/types";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
+import CloudOffRounded from "@mui/icons-material/CloudOffRounded";
+import MusicOffRounded from "@mui/icons-material/MusicOffRounded";
 import Typography from "@mui/material/Typography";
 import { VideoGrid } from "./VideoGrid";
 
@@ -63,7 +65,8 @@ export function BrowseView({
   if (error) {
     return (
       <Box sx={{ textAlign: "center", py: 10 }}>
-        <Typography variant="body2" color="error">
+        <CloudOffRounded sx={{ fontSize: 40, color: "error.main" }} />
+        <Typography variant="body2" color="error" sx={{ mt: 2 }}>
           {error}
         </Typography>
       </Box>
@@ -71,6 +74,17 @@ export function BrowseView({
   }
 
   if (!row) return null;
+
+  if (row.videos.length === 0) {
+    return (
+      <Box sx={{ textAlign: "center", py: 10 }}>
+        <MusicOffRounded sx={{ fontSize: 40, color: "text.disabled" }} />
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+          Nothing here yet.
+        </Typography>
+      </Box>
+    );
+  }
 
   return (
     <>

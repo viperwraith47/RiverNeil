@@ -15,7 +15,7 @@ describe("AppProviders", () => {
         <Probe />
       </AppProviders>,
     );
-    expect(screen.getByTestId("probe")).toHaveTextContent("#1db954");
+    expect(screen.getByTestId("probe")).toHaveTextContent("#E09A3E");
   });
 
   it("applies CssBaseline", () => {

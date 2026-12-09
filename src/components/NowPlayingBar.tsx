@@ -1,18 +1,21 @@
 import {
-  Devices,
-  FavoriteBorder,
+  ExpandLess,
+  Pause,
+  PlayArrow,
   QueueMusic,
   VolumeUp,
 } from "@mui/icons-material";
-import AppBar from "@mui/material/AppBar";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
+import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
 import Slider from "@mui/material/Slider";
 import Toolbar from "@mui/material/Toolbar";
-import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
+import useMediaQuery from "@mui/material/useMediaQuery";
 import type { PlayerStatus } from "../hooks/useYoutubePlayer";
+import { useLocalStorage } from "../hooks/useLocalStorage";
 import { formatDuration } from "../lib/format";
 import type { QueueMode, Video } from "../lib/types";
 import { HeartButton } from "./HeartButton";
@@ -64,24 +67,153 @@ export function NowPlayingBar({
   onToggleLike,
   liked = false,
 }: NowPlayingBarProps) {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+  const [sidebarCollapsed] = useLocalStorage<boolean>("sidebar-collapsed", false);
+  const playerLeft = { xs: 0, sm: sidebarCollapsed ? 92 : 252 };
   const isPlaying = status === "playing";
+  const progress =
+    duration > 0 ? Math.min((currentTime / duration) * 100, 100) : 0;
+
+  if (isMobile) {
+    return (
+      <Box
+        sx={{
+          position: "fixed",
+          bottom: "calc(56px + env(safe-area-inset-bottom))",
+          left: 0,
+          right: 0,
+          height: 64,
+          zIndex: 1100,
+          bgcolor: "background.paper",
+          borderTop: 1,
+          borderColor: "divider",
+        }}
+      >
+        <Box
+          sx={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            height: 2,
+            width: `${progress}%`,
+            bgcolor: "primary.main",
+            transition: "width 200ms cubic-bezier(0.22, 1, 0.36, 1)",
+          }}
+        />
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1.5,
+            height: "100%",
+            px: 2,
+            minWidth: 0,
+          }}
+        >
+          {video ? (
+            <>
+              <IconButton
+                onClick={onOpenNowPlaying}
+                aria-label="Open now playing"
+                sx={{ p: 0 }}
+              >
+                <Avatar
+                  src={video.thumbnail}
+                  alt=""
+                  variant="rounded"
+                  sx={{ width: 40, height: 40, borderRadius: 1 }}
+                />
+              </IconButton>
+              <Box sx={{ minWidth: 0, flex: 1 }}>
+                <Typography variant="body2" noWrap title={video.title}>
+                  {video.title}
+                </Typography>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  noWrap
+                  component="div"
+                >
+                  {video.channel}
+                </Typography>
+              </Box>
+            </>
+          ) : (
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              noWrap
+              sx={{ flex: 1, minWidth: 0 }}
+            >
+              Nothing playing — search and pick a track.
+            </Typography>
+          )}
+          <IconButton
+            onClick={onTogglePlay}
+            disabled={!video}
+            aria-label={isPlaying ? "Pause" : "Play"}
+            sx={{
+              width: 40,
+              height: 40,
+              bgcolor: "text.primary",
+              color: "background.default",
+              "&:hover": {
+                bgcolor: "text.primary",
+                filter: "brightness(0.94)",
+              },
+              "&.Mui-disabled": {
+                bgcolor: "action.disabledBackground",
+                color: "text.disabled",
+              },
+            }}
+          >
+            {status === "buffering" ? (
+              <CircularProgress size={16} thickness={5} />
+            ) : isPlaying ? (
+              <Pause fontSize="medium" />
+            ) : (
+              <PlayArrow fontSize="medium" />
+            )}
+          </IconButton>
+          <IconButton
+            onClick={onOpenNowPlaying}
+            aria-label="Expand now playing"
+          >
+            <ExpandLess />
+          </IconButton>
+        </Box>
+      </Box>
+    );
+  }
 
   return (
-    <AppBar
-      position="fixed"
+    <Box
       sx={{
-        top: "auto",
-        bottom: 0,
-        bgcolor: "background.paper",
-        borderTop: 1,
+        position: "fixed",
+        bottom: { xs: 0, sm: 16 },
+        left: playerLeft,
+        right: { xs: 0, sm: 16 },
+        zIndex: 1100,
+        bgcolor: {
+          xs: "background.paper",
+          sm: "rgba(28, 26, 24, 0.92)",
+        },
+        backdropFilter: { sm: "blur(16px)" },
+        WebkitBackdropFilter: { sm: "blur(16px)" },
+        borderTop: { xs: 1, sm: 0 },
+        border: { sm: 1 },
         borderColor: "divider",
+        borderRadius: { sm: 3 },
+        boxShadow: { sm: "0 16px 40px rgba(0, 0, 0, 0.5)" },
+        overflow: "hidden",
       }}
     >
       <Toolbar
         sx={{
           minHeight: 88,
-          px: { xs: 2, md: 3 },
-          gap: 2,
+          px: { xs: 2, sm: 3, md: 4 },
+          gap: { xs: 2, sm: 2.5 },
           display: "flex",
           alignItems: "center",
         }}
@@ -91,7 +223,7 @@ export function NowPlayingBar({
             display: "flex",
             alignItems: "center",
             gap: 1.5,
-            width: { xs: "38%", md: "28%" },
+            width: { xs: "38%", md: "26%" },
             minWidth: 0,
           }}
         >
@@ -137,11 +269,6 @@ export function NowPlayingBar({
                   {video.channel}
                 </Typography>
               </Box>
-              <Tooltip title="Liked Songs coming with F12">
-                <IconButton size="small" aria-label="Add to Liked Songs">
-                  <FavoriteBorder fontSize="small" />
-                </IconButton>
-              </Tooltip>
             </>
           ) : (
             <Typography variant="body2" color="text.secondary">
@@ -160,7 +287,9 @@ export function NowPlayingBar({
             minWidth: 0,
           }}
         >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+          <Box
+            sx={{ display: "flex", alignItems: "center", gap: { xs: 0.5, sm: 0.75 } }}
+          >
             <TransportControls
               status={status}
               disabled={!video}
@@ -216,7 +345,7 @@ export function NowPlayingBar({
             display: "flex",
             alignItems: "center",
             gap: 1,
-            width: { xs: "22%", md: "28%" },
+            width: { xs: "22%", md: "26%" },
             justifyContent: "flex-end",
             minWidth: 0,
           }}
@@ -232,18 +361,11 @@ export function NowPlayingBar({
             aria-label="Volume"
             sx={{ width: 100, display: { xs: "none", sm: "block" } }}
           />
-          <Tooltip title="Connect a device (coming soon)">
-            <span>
-              <IconButton size="small" disabled aria-label="Connect device">
-                <Devices fontSize="small" />
-              </IconButton>
-            </span>
-          </Tooltip>
           <IconButton onClick={onOpenQueue} aria-label="Open queue">
             <QueueMusic />
           </IconButton>
         </Box>
       </Toolbar>
-    </AppBar>
+    </Box>
   );
 }

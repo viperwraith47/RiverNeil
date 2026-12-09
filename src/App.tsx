@@ -17,6 +17,7 @@ import { BrowseView } from "./components/BrowseView";
 import { DiscoverPanel, type DiscoverState } from "./components/DiscoverPanel";
 import { HomeView } from "./components/HomeView";
 import { LikedSongsView } from "./components/LikedSongsView";
+import { MobileTabBar } from "./components/MobileTabBar";
 import { NowPlayingDialog } from "./components/NowPlayingDialog";
 import { NowPlayingBar } from "./components/NowPlayingBar";
 import { PlaylistsPanel } from "./components/PlaylistsPanel";
@@ -792,13 +793,15 @@ export function AppRoutes() {
           onCreatePlaylist={handleCreatePlaylist}
           open={mobileNavOpen}
           onClose={() => setMobileNavOpen(false)}
+          userEmail={auth.user?.email ?? null}
+          onOpenAuth={() => setAuthOpen(true)}
+          onSignOut={() => void auth.signOut()}
         />
 
         <Box component="main" sx={{ flexGrow: 1, minWidth: 0 }}>
           <TopBar
             userEmail={auth.user?.email ?? null}
             onSignOut={() => void auth.signOut()}
-            onOpenAuth={() => setAuthOpen(true)}
             onSearch={handleSearch}
             onSelectArtist={handleOpenArtist}
             initialQuery={search.query}
@@ -809,7 +812,10 @@ export function AppRoutes() {
             sx={{
               px: { xs: 2, sm: 3 },
               pt: { xs: 2, sm: 4 },
-              pb: "104px",
+              pb: {
+                xs: "calc(128px + env(safe-area-inset-bottom))",
+                sm: "144px",
+              },
               maxWidth: 1240,
               mx: "auto",
             }}
@@ -852,6 +858,8 @@ export function AppRoutes() {
                 element={
                   <DiscoverPanel
                     discover={discover}
+                    recentVideos={recentlyPlayed.recents}
+                    recentLoading={recentlyPlayed.loading}
                     onPlay={handlePlayVideo}
                     onAddToQueue={handleAddToQueue}
                     onSaveToPlaylist={setSaveTarget}
@@ -968,6 +976,8 @@ export function AppRoutes() {
         liked={video ? liked.isLiked(video.id) : false}
         onToggleLike={video ? liked.toggleLiked : undefined}
       />
+
+      <MobileTabBar />
 
       <UpNextStrip
         videos={related.videos}

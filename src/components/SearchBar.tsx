@@ -4,10 +4,16 @@ import {
   Autocomplete,
   Box,
   Button,
+  IconButton,
   ListSubheader,
   TextField,
 } from "@mui/material";
-import { MusicNote, Person, Search } from "@mui/icons-material";
+import {
+  CloseRounded,
+  MusicNote,
+  Person,
+  Search,
+} from "@mui/icons-material";
 import { fetchSuggestions } from "../api/youtube";
 import { useSearchHistory } from "../hooks/useSearchHistory";
 import type { Channel, Video } from "../lib/types";
@@ -142,8 +148,20 @@ export function SearchBar({
     }
   };
 
+  const handleClear = () => {
+    fetchSeqRef.current += 1;
+    setInputValue("");
+    setOptions(
+      history.map((entry) => ({
+        kind: "recent",
+        key: `recent-${entry.at}`,
+        label: entry.query,
+      })),
+    );
+  };
+
   return (
-    <Box sx={{ flex: 1, maxWidth: 480, ml: 2 }}>
+    <Box sx={{ flex: 1, maxWidth: 480, mx: "auto" }}>
       <Autocomplete<SuggestionOption, false, false, true>
         id="search-autocomplete"
         freeSolo
@@ -256,6 +274,20 @@ export function SearchBar({
               input: {
                 ...params.slotProps.input,
                 startAdornment: <Search fontSize="small" />,
+                endAdornment: inputValue ? (
+                  <IconButton
+                    size="small"
+                    aria-label="Clear search"
+                    tabIndex={-1}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      handleClear();
+                    }}
+                  >
+                    <CloseRounded fontSize="small" />
+                  </IconButton>
+                ) : undefined,
               },
             }}
           />

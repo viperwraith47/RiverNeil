@@ -47,6 +47,13 @@ function RowHeading({
           size="small"
           endIcon={<KeyboardArrowRight />}
           onClick={onSeeAll}
+          sx={{
+            color: "text.secondary",
+            "&:hover": {
+              bgcolor: "action.hover",
+              color: "text.primary",
+            },
+          }}
         >
           See all
         </Button>
@@ -57,8 +64,11 @@ function RowHeading({
 
 function SkeletonCard() {
   return (
-    <Box data-testid="browse-skeleton" sx={{ width: 200, flexShrink: 0 }}>
-      <Skeleton variant="rounded" sx={{ aspectRatio: "16 / 9" }} />
+    <Box data-testid="browse-skeleton" sx={{ width: 220, flexShrink: 0 }}>
+      <Skeleton
+        variant="rounded"
+        sx={{ aspectRatio: "16 / 9", borderRadius: "14px" }}
+      />
       <Skeleton variant="text" sx={{ mt: 1 }} />
       <Skeleton variant="text" width="60%" />
     </Box>
@@ -89,6 +99,8 @@ export function HomeView({
         onPlay={onPlay}
         onAddToQueue={onAddToQueue}
         onSaveToPlaylist={onSaveToPlaylist}
+        title="For you"
+        cardWidth={260}
       />
 
       {(followedVideos.length > 0 || followedLoading || followedError) && (
@@ -173,7 +185,7 @@ export function HomeView({
                 }}
               >
                 {row.videos.map((video) => (
-                  <Box key={video.id} sx={{ width: 200, flexShrink: 0 }}>
+                  <Box key={video.id} sx={{ width: 220, flexShrink: 0 }}>
                     <VideoCard
                       video={video}
                       onPlay={onPlay}

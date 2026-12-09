@@ -41,14 +41,11 @@ function renderApp() {
 }
 
 describe("App", () => {
-  it("renders the left rail with all primary nav items", () => {
+  it("renders the left rail with primary nav items", () => {
     renderApp();
     const rail = screen.getByLabelText("Primary");
     expect(
       within(rail).getByRole("button", { name: "Home" }),
-    ).toBeInTheDocument();
-    expect(
-      within(rail).getByRole("button", { name: "Search" }),
     ).toBeInTheDocument();
     expect(
       within(rail).getByRole("button", { name: "Discover" }),
@@ -59,16 +56,19 @@ describe("App", () => {
     expect(
       within(rail).getByRole("button", { name: "Liked Songs" }),
     ).toBeInTheDocument();
+    expect(within(rail).queryByRole("button", { name: "Search" })).toBeNull();
   });
 
   it("highlights the active view", async () => {
     const user = userEvent.setup();
     renderApp();
     const rail = screen.getByLabelText("Primary");
-    const searchItem = within(rail).getByRole("button", { name: "Search" });
-    await user.click(searchItem);
-    expect(searchItem).toHaveClass("Mui-selected");
-    expect(screen.getByText(/search for a song/i)).toBeInTheDocument();
+    const discoverItem = within(rail).getByRole("button", { name: "Discover" });
+    await user.click(discoverItem);
+    expect(discoverItem).toHaveClass("Mui-selected");
+    expect(
+      await screen.findByText(/nothing to discover right now/i),
+    ).toBeInTheDocument();
   });
 
   it("navigates between views without a full reload", async () => {

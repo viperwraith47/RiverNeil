@@ -98,8 +98,26 @@ function SortableTrack({
       ref={setNodeRef}
       style={style}
       disablePadding
+      sx={{
+        borderRadius: 1,
+        "&:hover": {
+          bgcolor: isCurrent ? "rgba(224, 154, 62, 0.22)" : "action.hover",
+        },
+        ...(isCurrent ? { bgcolor: "action.selected" } : {}),
+      }}
       secondaryAction={
-        <Box sx={{ display: "flex", alignItems: "center" }}>
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            "& .MuiIconButton-root": {
+              borderRadius: "6px",
+              "&:hover": {
+                bgcolor: "action.hover",
+              },
+            },
+          }}
+        >
           {onAddToQueue && (
             <Tooltip title="Add to queue">
               <IconButton
@@ -140,7 +158,16 @@ function SortableTrack({
         {...listeners}
         size="small"
         aria-label={`Drag ${video.title} to reorder`}
-        sx={{ cursor: "grab", ml: 0.5 }}
+        sx={{
+          cursor: "grab",
+          touchAction: "none",
+          color: "text.secondary",
+          ml: 0.5,
+          "&:hover": {
+            bgcolor: "action.hover",
+            color: "text.primary",
+          },
+        }}
       >
         <DragIndicator fontSize="small" />
       </IconButton>
@@ -163,7 +190,7 @@ function SortableTrack({
           src={video.thumbnail}
           alt=""
           variant="rounded"
-          sx={{ width: 40, height: 40, borderRadius: 1 }}
+          sx={{ width: 40, height: 40, borderRadius: "6px" }}
         />
       </IconButton>
       <ListItemText

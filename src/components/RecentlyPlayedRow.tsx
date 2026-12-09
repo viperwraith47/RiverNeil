@@ -10,15 +10,20 @@ interface RecentlyPlayedRowProps {
   onPlay: (video: Video) => void;
   onAddToQueue: (video: Video) => void;
   onSaveToPlaylist: (video: Video) => void;
+  title?: string;
+  cardWidth?: number;
 }
 
-function SkeletonCard() {
+function SkeletonCardFixed({ width }: { width: number }) {
   return (
     <Box
       data-testid="recently-played-skeleton"
-      sx={{ width: 200, flexShrink: 0 }}
+      sx={{ width, flexShrink: 0 }}
     >
-      <Skeleton variant="rounded" sx={{ aspectRatio: "16 / 9" }} />
+      <Skeleton
+        variant="rounded"
+        sx={{ aspectRatio: "16 / 9", borderRadius: "14px" }}
+      />
       <Skeleton variant="text" sx={{ mt: 1 }} />
       <Skeleton variant="text" width="60%" />
     </Box>
@@ -31,13 +36,19 @@ export function RecentlyPlayedRow({
   onPlay,
   onAddToQueue,
   onSaveToPlaylist,
+  title = "Recently played",
+  cardWidth = 220,
 }: RecentlyPlayedRowProps) {
   if (!loading && videos.length === 0) return null;
 
   return (
     <Box sx={{ mb: 4 }}>
-      <Typography variant="h6" sx={{ mb: 1 }}>
-        Recently played
+      <Typography
+        variant="h5"
+        component="h2"
+        sx={{ mb: 1.5, fontWeight: 800, letterSpacing: "-0.02em" }}
+      >
+        {title}
       </Typography>
 
       {loading ? (
@@ -50,7 +61,7 @@ export function RecentlyPlayedRow({
           }}
         >
           {Array.from({ length: 6 }).map((_, index) => (
-            <SkeletonCard key={index} />
+            <SkeletonCardFixed key={index} width={cardWidth} />
           ))}
         </Box>
       ) : (
@@ -64,7 +75,7 @@ export function RecentlyPlayedRow({
           }}
         >
           {videos.map((video) => (
-            <Box key={video.id} sx={{ width: 200, flexShrink: 0 }}>
+            <Box key={video.id} sx={{ width: cardWidth, flexShrink: 0 }}>
               <VideoCard
                 video={video}
                 onPlay={onPlay}

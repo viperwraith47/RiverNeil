@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
+import CloudOffRounded from "@mui/icons-material/CloudOffRounded";
 import MusicOffRounded from "@mui/icons-material/MusicOffRounded";
 import SearchOffRounded from "@mui/icons-material/SearchOffRounded";
 import ToggleButton from "@mui/material/ToggleButton";
@@ -56,7 +57,8 @@ export function ResultsGrid({
   if (search.error) {
     return (
       <Box sx={{ textAlign: "center", py: 10 }}>
-        <Typography variant="body2" color="error">
+        <CloudOffRounded sx={{ fontSize: 40, color: "error.main" }} />
+        <Typography variant="body2" color="error" sx={{ mt: 2 }}>
           {search.error}
         </Typography>
       </Box>
@@ -105,7 +107,7 @@ export function ResultsGrid({
           justifyContent: "space-between",
           flexWrap: "wrap",
           gap: 1,
-          mb: 2,
+          mb: 3,
         }}
       >
         <Typography variant="h6">Results for “{search.query}”</Typography>
